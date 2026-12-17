@@ -574,6 +574,7 @@ async function initDB() {
     ['ecotrackToken', ''],
     ['ecotrackFromWilaya', '16'],
     ['ecotrackDeliveryType', 'home'],
+    ['ecotrackStopDeskId', ''],   // ✅ جديد — معرف الوكالة (مطلوب لطلبات stopdesk)
   ];
   for (const [k, v] of settingsSeeds) {
     try {
@@ -1473,7 +1474,7 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // ============================================================
-// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ جديد
+// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ مُعدَّل
 // ============================================================
 app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
   const { token } = req.body || {};
@@ -1481,17 +1482,10 @@ app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (
 
   try {
     const shipping = dzship('abdelivery', { token });
-    // محاولة اختبار الاتصال عبر أي دالة متاحة
-    if (typeof shipping.testCredentials === 'function') {
-      await shipping.testCredentials();
-    } else if (typeof shipping.ping === 'function') {
-      await shipping.ping();
-    } else if (typeof shipping.getWilayas === 'function') {
-      await shipping.getWilayas();
-    } else if (typeof shipping.getProfile === 'function') {
-      await shipping.getProfile();
-    }
-    // إذا لم يوجد أي اختبار، نفترض أن التهيئة نجحت
+    if (typeof shipping.testCredentials === 'function') await shipping.testCredentials();
+    else if (typeof shipping.ping === 'function') await shipping.ping();
+    else if (typeof shipping.getWilayas === 'function') await shipping.getWilayas();
+    else if (typeof shipping.getProfile === 'function') await shipping.getProfile();
     res.json({ message: 'الاتصال ناجح ✓ — Token صحيح' });
   } catch (err) {
     console.error('Ecotrack test error:', err.message);
@@ -1504,14 +1498,20 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
   if (!Array.isArray(orderIds) || orderIds.length === 0) {
     return res.status(400).json({ error: 'لا توجد طلبات محددة' });
   }
-  // جلب الإعدادات
-  const tokenRes = await db.execute({ sql: "SELECT value FROM settings WHERE key = 'ecotrackToken'", args: [] });
-  const token = tokenRes.rows[0]?.value;
+
+  // جلب الإعدادات من قاعدة البيانات
+  const settingsRes = await db.execute('SELECT key, value FROM settings');
+  const settings = {};
+  for (const row of settingsRes.rows) settings[row.key] = row.value;
+
+  const token = settings.ecotrackToken;
   if (!token) {
     return res.status(400).json({ error: 'إعدادات Ecotrack غير مهيأة — أضف الـ Token من لوحة التحكم' });
   }
-  const deliveryTypeRes = await db.execute({ sql: "SELECT value FROM settings WHERE key = 'ecotrackDeliveryType'", args: [] });
-  const defaultDeliveryType = requestDeliveryType || deliveryTypeRes.rows[0]?.value || 'home';
+
+  const defaultDeliveryType = requestDeliveryType || settings.ecotrackDeliveryType || 'home';
+  const stopDeskId = (settings.ecotrackStopDeskId || '').trim();
+
   const shipping = dzship('abdelivery', { token });
   const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
 
@@ -1527,7 +1527,6 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       }
       const o = orderRes.rows[0];
 
-      // تجنب الإرسال المكرر
       if (o.tracking_number && o.shipping_status === 'created') {
         result.failed++;
         result.errors.push({ orderId: orderNumber, error: 'تم إرسال الطلب مسبقاً (رقم التتبع: ' + o.tracking_number + ')' });
@@ -1552,35 +1551,74 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       const wilayaCode = wilayaRes.rows[0]?.code;
       if (!wilayaCode) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
 
-      // إنشاء الشحنة
- const parcel = await shipping.createOrder({
-  recipient: {
-    fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
-    phone: phone,
-    wilayaCode: parseInt(wilayaCode, 10),
-    communeName: o.municipality || '',
-    addressLine: o.address || ''
-  },
-  deliveryType: o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType,
-  productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
-  codAmount: parseFloat(o.total) || 0,
-  reference: o.order_number,
+      // تحديد نوع التوصيل النهائي
+      const finalDeliveryType = o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType;
 
-  // ✅ الحقول الإلزامية التي يطلبها Ecotrack
-  type: 1,        // 1 = Livraison (توصيل عادي)
-  weight: 0.5     // الوزن بالكيلوغرام (قيمة افتراضية، عدّلها حسب منتجاتك)
-});
-      // حفظ رقم التتبع
+      // ✅ إذا كان stopdesk، نتحقق من وجود stopDeskId
+      if (finalDeliveryType === 'stopdesk' && !stopDeskId) {
+        throw new Error('stopDeskId غير مهيأ — أضف معرف الوكالة (Stop Desk ID) في إعدادات التوصيل');
+      }
+
+      // ✅ بناء الطلب بالحقول المطلوبة
+      const orderPayload = {
+        recipient: {
+          fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
+          phone: phone,
+          wilayaCode: parseInt(wilayaCode, 10),
+          communeName: o.municipality || '',
+          addressLine: o.address || ''
+        },
+        deliveryType: finalDeliveryType,
+        productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
+        codAmount: parseFloat(o.total) || 0,
+        reference: o.order_number,
+        type: 1,          // 1 = Livraison
+        weight: 0.5,      // kg
+        fragile: 0,       // 0 = non fragile
+        note: o.admin_notes || ''
+      };
+
+      // ✅ إضافة stopDeskId إذا كانت التوصيلة للوكالة
+      if (finalDeliveryType === 'stopdesk') {
+        orderPayload.stopDeskId = stopDeskId;
+      }
+
+      // ✅ سجل الحمولة كاملة للتشخيص
+      console.log(`[Ecotrack] Sending payload for ${orderNumber}:`, JSON.stringify(orderPayload, null, 2));
+
+      let parcel;
+      try {
+        parcel = await shipping.createOrder(orderPayload);
+      } catch (apiErr) {
+        // ✅ سجل تفاصيل خطأ API بالكامل
+        console.error(`[Ecotrack] API error for ${orderNumber}:`, apiErr.message);
+        console.error(`[Ecotrack] Error details:`, JSON.stringify({
+          message: apiErr.message,
+          response: apiErr.response?.data || apiErr.response?.body || apiErr.body || null,
+          status: apiErr.response?.status || apiErr.status || null
+        }, null, 2));
+        throw apiErr;
+      }
+
+      // ✅ سجل الاستجابة كاملة
+      console.log(`[Ecotrack] Success response for ${orderNumber}:`, JSON.stringify(parcel));
+
+      // استخراج رقم التتبع (يدعم عدة صيغ)
+      const trackingNum = parcel.trackingNumber || parcel.tracking_number || parcel.TrackingNumber || parcel.tracking || '';
+      if (!trackingNum) {
+        console.warn(`[Ecotrack] No tracking number in response for ${orderNumber}`);
+      }
+
       await db.execute({
         sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', updated_at = datetime('now') WHERE id = ?",
-        args: [parcel.trackingNumber || parcel.tracking_number || '', o.id]
+        args: [trackingNum, o.id]
       });
 
       await logAction(req.user.username, 'إرسال إلى Ecotrack',
-        `تم إرسال الطلب ${orderNumber} — رقم التتبع: ${parcel.trackingNumber}`);
+        `تم إرسال الطلب ${orderNumber} — رقم التتبع: ${trackingNum}`);
 
       result.created++;
-      result.tracking.push({ orderId: orderNumber, tracking: parcel.trackingNumber });
+      result.tracking.push({ orderId: orderNumber, tracking: trackingNum });
     } catch (err) {
       console.error(`Ecotrack push [${orderNumber}] error:`, err.message);
       result.failed++;
@@ -1593,7 +1631,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 });
 
 // ============================================================
-// 8) SETTINGS ✅ معدّل ليدعم PUT + POST
+// 8) SETTINGS ✅ يدعم PUT + POST
 // ============================================================
 app.get('/api/settings', async (req, res) => {
   try {
@@ -1630,7 +1668,7 @@ async function handleSettingsUpdate(req, res) {
 }
 
 app.put('/api/settings', authMiddleware, adminMiddleware, handleSettingsUpdate);
-app.post('/api/settings', authMiddleware, adminMiddleware, handleSettingsUpdate);  // ✅ جديد
+app.post('/api/settings', authMiddleware, adminMiddleware, handleSettingsUpdate);
 
 // ============================================================
 // 9) THEME
