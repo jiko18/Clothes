@@ -1553,20 +1553,23 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       if (!wilayaCode) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
 
       // إنشاء الشحنة
-      const parcel = await shipping.createOrder({
-        recipient: {
-          fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
-          phone: phone,
-          wilayaCode: parseInt(wilayaCode, 10),
-          communeName: o.municipality || '',
-          addressLine: o.address || ''
-        },
-        deliveryType: o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType,
-        productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
-        codAmount: parseFloat(o.total) || 0,
-        reference: o.order_number
-      });
+ const parcel = await shipping.createOrder({
+  recipient: {
+    fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
+    phone: phone,
+    wilayaCode: parseInt(wilayaCode, 10),
+    communeName: o.municipality || '',
+    addressLine: o.address || ''
+  },
+  deliveryType: o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType,
+  productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
+  codAmount: parseFloat(o.total) || 0,
+  reference: o.order_number,
 
+  // ✅ الحقول الإلزامية التي يطلبها Ecotrack
+  type: 1,        // 1 = Livraison (توصيل عادي)
+  weight: 0.5     // الوزن بالكيلوغرام (قيمة افتراضية، عدّلها حسب منتجاتك)
+});
       // حفظ رقم التتبع
       await db.execute({
         sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', updated_at = datetime('now') WHERE id = ?",
