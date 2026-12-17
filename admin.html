@@ -424,6 +424,14 @@
     .order-mini-age{color:var(--text-gray);font-size:.68rem;font-weight:600;white-space:nowrap;flex-shrink:0}
     .order-mini-more{font-size:.68rem;color:var(--primary);font-weight:700;padding:2px 8px;background:rgba(255,107,129,.1);border-radius:50px;align-self:flex-start;margin-top:2px}
     .short-id-badge{font-family:'Courier New',monospace;font-weight:800;font-size:.82rem;letter-spacing:.5px;color:var(--secondary)}
+    /* ====== Ecotrack Integration ====== */
+    .ecotrack-cb{width:18px;height:18px;cursor:pointer;accent-color:var(--primary);}
+    .ecotrack-cb:disabled{cursor:not-allowed;opacity:.35;}
+    #ecotrackSelectAll{width:18px;height:18px;cursor:pointer;accent-color:var(--primary);}
+    .ecotrack-banner{font-size:.85rem;line-height:1.9;color:var(--text);margin-bottom:20px;padding:16px;
+      background:linear-gradient(135deg,rgba(0,136,204,.08),rgba(108,92,231,.08));
+      border-radius:12px;border-right:4px solid #0088cc;}
+    .ecotrack-banner b{color:#0088cc;}
   </style>
 </head>
 <body>
@@ -574,6 +582,8 @@
             <div class="panel-header">
               <h3><i class="fa-solid fa-shopping-bag"></i> الطلبات الواردة</h3>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-info" onclick="ecotrackSelectAllConfirmed()"><i class="fa-solid fa-check-double"></i> تحديد الكل المؤكد</button>
+                <button class="btn btn-success" onclick="ecotrackPushSelected()"><i class="fa-solid fa-truck"></i> إرسال المحدد إلى Ecotrack</button>
                 <button class="btn btn-danger" onclick="deleteOldDeliveredOrders()"><i class="fa-solid fa-broom"></i> حذف الطلبات القديمة</button>
                 <button class="btn btn-primary" onclick="exportOrdersReport()"><i class="fa-solid fa-file-export"></i> تصدير تقرير شامل</button>
               </div>
@@ -675,6 +685,7 @@
             <button class="tab-btn" data-tab="social">التواصل</button>
             <button class="tab-btn" data-tab="texts">النصوص</button>
             <button class="tab-btn" data-tab="telegram"><i class="fa-brands fa-telegram" style="color:#0088cc;"></i> بوت تيليجرام</button>
+            <button class="tab-btn" data-tab="ecotrack"><i class="fa-solid fa-truck" style="color:#0088cc;"></i> إعدادات التوصيل (Ecotrack)</button>
             <button class="tab-btn" data-tab="backup">النسخ الاحتياطي</button>
           </div>
           <div class="panel tab-panel active" id="tab-general">
@@ -779,6 +790,47 @@
                 <button class="btn btn-primary" onclick="saveTelegramSettings()"><i class="fa-solid fa-check"></i> حفظ الإعدادات</button>
                 <button class="btn btn-success" onclick="testTelegramConnection()"><i class="fa-solid fa-paper-plane"></i> إرسال رسالة تجريبية</button>
                 <button class="btn btn-outline" onclick="openTelegramHelp()"><i class="fa-solid fa-circle-question"></i> كيف أحصل على التوكن والآيدي؟</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel tab-panel" id="tab-ecotrack">
+            <div class="panel-header">
+              <h3><i class="fa-solid fa-truck"></i> إعدادات التوصيل عبر Ecotrack (AB Delivery)</h3>
+            </div>
+            <div class="panel-body">
+              <div class="ecotrack-banner">
+                <b><i class="fa-solid fa-circle-info"></i> كيف تحصل على الـ Token؟</b><br>
+                ادخل إلى حسابك على
+                <code style="direction:ltr;display:inline-block;">abdelivery.ecotrack.dz</code>
+                ← <b>الحساب (Compte)</b> ← <b>API</b> ← <b>Générer Token</b> ثم انسخه هنا.
+              </div>
+
+              <div class="fg" style="margin-bottom:16px;">
+                <label><i class="fa-solid fa-key"></i> API Token (من لوحة تحكم Ecotrack)</label>
+                <input type="password" id="setEcotrackToken" placeholder="eyJ0eXAiOiJKV1Qi..." autocomplete="off"
+                       style="direction:ltr;text-align:left;font-family:monospace;font-size:.82rem;">
+              </div>
+
+              <div class="form-grid">
+                <div class="fg">
+                  <label><i class="fa-solid fa-location-dot"></i> ولاية الانطلاق (From Wilaya Code)</label>
+                  <input type="number" id="setEcotrackFromWilaya" placeholder="16" min="1" max="58" value="16">
+                  <div style="font-size:.72rem;color:var(--text-gray);margin-top:4px;">
+                    رمز الولاية التي تنطلق منها الشحنات (16 = الجزائر العاصمة)
+                  </div>
+                </div>
+                <div class="fg">
+                  <label><i class="fa-solid fa-box"></i> نوع التوصيل الافتراضي</label>
+                  <select id="setEcotrackDeliveryType">
+                    <option value="home">المنزل (Home)</option>
+                    <option value="stopdesk">الوكالة (Stop Desk)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;">
+                <button class="btn btn-primary" onclick="ecotrackSaveSettings()"><i class="fa-solid fa-check"></i> حفظ الإعدادات</button>
+                <button class="btn btn-success" onclick="ecotrackTestConnection()"><i class="fa-solid fa-plug"></i> اختبار الاتصال</button>
               </div>
             </div>
           </div>
@@ -1046,7 +1098,10 @@
         shoes: { image: 'https://images.unsplash.com/photo-1514989940723-e8e51635b782?w=600&q=80', title: 'أحذية', subtitle: 'خطوات مريحة' },
         accessories: { image: 'https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80', title: 'إكسسوارات', subtitle: 'لمسات مميزة' },
         babies: { image: 'https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80', title: 'مواليد', subtitle: 'نعومة وحنان' }
-      }
+      },
+      ecotrackToken: '',
+      ecotrackFromWilaya: '16',
+      ecotrackDeliveryType: 'home'
     };
 
     const STANDARD_AGES = ['سنة واحدة','سنتان','3 سنوات','4 سنوات','5 سنوات','6 سنوات','7 سنوات','8 سنوات','9 سنوات','10 سنوات','11 سنة','12 سنة','13 سنة','14 سنة','15 سنة','16 سنة','17 سنة','18 سنة'];
@@ -3720,6 +3775,222 @@
         if (needsSetup) showSetupForm();
         else showLoginForm();
       }
+    })();
+        // =========================================================================
+    // ECOTRACK INTEGRATION - Self-Contained v1.0
+    // يعمل تلقائياً مع أي بنية جدول طلبات موجودة
+    // =========================================================================
+    (function() {
+      'use strict';
+
+      var MOUNT = 'ordersTableWrap';
+
+      // ===== استخراج orderId من صف الجدول بعدة طرق =====
+      function extractOrderId(row) {
+        // 1) من data attribute
+        if (row.dataset.orderId) return row.dataset.orderId;
+        if (row.dataset.id) return row.dataset.id;
+
+        // 2) من onclick handlers (نبحث عن أول معرّف بين quotes)
+        var clickables = row.querySelectorAll('[onclick]');
+        for (var i = 0; i < clickables.length; i++) {
+          var oc = clickables[i].getAttribute('onclick') || '';
+          var m = oc.match(/\(\s*['"]([^'"]{4,})['"]/);
+          if (m && m[1] !== 'this' && m[1] !== 'event' && m[1] !== 'true' && m[1] !== 'false') {
+            return m[1];
+          }
+        }
+
+        // 3) عكس البحث من شارة ORD-N
+        var badge = row.querySelector('.short-id-badge');
+        if (badge) {
+          var bm = badge.textContent.trim().match(/ORD-(\d+)/);
+          if (bm && typeof data !== 'undefined' && data.orders) {
+            var num = parseInt(bm[1], 10);
+            var sorted = [].concat(data.orders).sort(function(a, b) {
+              var ta = new Date(a.createdAt || 0).getTime();
+              var tb = new Date(b.createdAt || 0).getTime();
+              if (ta !== tb) return ta - tb;
+              return String(a.orderId).localeCompare(String(b.orderId));
+            });
+            if (sorted[num - 1] && sorted[num - 1].orderId) return sorted[num - 1].orderId;
+          }
+        }
+        return '';
+      }
+
+      // ===== حقن مربعات الاختيار تلقائياً =====
+      function injectUI() {
+        var wrap = document.getElementById(MOUNT);
+        if (!wrap) return;
+        var table = wrap.querySelector('table');
+        if (!table) return;
+
+        // رأس الجدول
+        var thead = table.querySelector('thead tr');
+        if (thead && !thead.querySelector('#ecotrackSelectAll')) {
+          var th = document.createElement('th');
+          th.style.cssText = 'width:40px;text-align:center;';
+          th.innerHTML = '<input type="checkbox" id="ecotrackSelectAll" title="تحديد الكل" style="width:18px;height:18px;cursor:pointer;accent-color:var(--primary);">';
+          thead.insertBefore(th, thead.firstChild);
+          th.querySelector('input').addEventListener('change', function() {
+            var cbs = document.querySelectorAll('.ecotrack-cb:not(:disabled)');
+            for (var i = 0; i < cbs.length; i++) cbs[i].checked = this.checked;
+          });
+        }
+
+        // صفوف الطلبات
+        var rows = table.querySelectorAll('tbody tr');
+        for (var r = 0; r < rows.length; r++) {
+          var row = rows[r];
+          if (row.querySelector('.ecotrack-cb')) continue;
+
+          var isConfirmed = !!row.querySelector('.status-confirmed');
+          var orderId = extractOrderId(row);
+
+          var td = document.createElement('td');
+          td.style.cssText = 'text-align:center;';
+
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'ecotrack-cb';
+          cb.style.cssText = 'width:18px;height:18px;cursor:pointer;accent-color:var(--primary);';
+          if (!isConfirmed) cb.disabled = true;
+          cb.dataset.orderId = orderId;
+          cb.title = isConfirmed ? 'تحديد الطلب' : 'يمكن تحديد الطلبات المؤكدة فقط';
+          cb.addEventListener('change', updateSelectAllState);
+
+          td.appendChild(cb);
+          row.insertBefore(td, row.firstChild);
+        }
+
+        updateSelectAllState();
+      }
+
+      function updateSelectAllState() {
+        var all = document.querySelectorAll('.ecotrack-cb:not(:disabled)');
+        var checked = document.querySelectorAll('.ecotrack-cb:not(:disabled):checked');
+        var master = document.getElementById('ecotrackSelectAll');
+        if (master) master.checked = all.length > 0 && all.length === checked.length;
+      }
+
+      // ===== مراقبة DOM =====
+      function initObserver() {
+        var wrap = document.getElementById(MOUNT);
+        if (!wrap) { setTimeout(initObserver, 500); return; }
+        var obs = new MutationObserver(function() { injectUI(); });
+        obs.observe(wrap, { childList: true, subtree: true });
+        injectUI();
+      }
+
+      // ===== دوال عامة (تُستدعى من الأزرار) =====
+      window.ecotrackSelectAllConfirmed = function() {
+        var cbs = document.querySelectorAll('.ecotrack-cb:not(:disabled)');
+        if (!cbs.length) { showToast('لا توجد طلبات مؤكدة لتحديدها', 'info'); return; }
+        var all = true;
+        for (var i = 0; i < cbs.length; i++) if (!cbs[i].checked) { all = false; break; }
+        for (var j = 0; j < cbs.length; j++) cbs[j].checked = !all;
+        var master = document.getElementById('ecotrackSelectAll');
+        if (master) master.checked = !all;
+        showToast(all ? 'أُلغي التحديد' : 'تم تحديد ' + cbs.length + ' طلب', 'info');
+      };
+
+      window.ecotrackPushSelected = async function() {
+        var ids = [];
+        var checked = document.querySelectorAll('.ecotrack-cb:checked');
+        for (var i = 0; i < checked.length; i++) {
+          if (checked[i].dataset.orderId) ids.push(checked[i].dataset.orderId);
+        }
+        if (!ids.length) { showToast('لم تحدد أي طلب', 'error'); return; }
+        if (!confirm('إرسال ' + ids.length + ' طلب إلى Ecotrack؟')) return;
+
+        showLoading(true);
+        try {
+          var res = await apiJSON('/api/shipping/push-to-ecotrack', {
+            method: 'POST',
+            body: JSON.stringify({ orderIds: ids })
+          });
+          if (res.success) {
+            showToast('✓ تم إنشاء ' + res.created + ' شحنة' + (res.failed ? ' (فشل ' + res.failed + ')' : ''), 'success');
+            if (res.errors && res.errors.length) {
+              setTimeout(function() {
+                var msg = res.errors.map(function(e) { return '• ' + e.orderId + ': ' + e.error; }).join('\n');
+                alert('تفاصيل الأخطاء:\n\n' + msg);
+              }, 400);
+            }
+          } else {
+            showToast(res.message || 'فشل الإرسال', 'error');
+          }
+        } catch(e) {
+          showToast('فشل الإرسال: ' + e.message, 'error');
+        } finally {
+          showLoading(false);
+        }
+      };
+
+      window.ecotrackSaveSettings = async function() {
+        var token = document.getElementById('setEcotrackToken').value.trim();
+        var fromWilaya = document.getElementById('setEcotrackFromWilaya').value || '16';
+        var deliveryType = document.getElementById('setEcotrackDeliveryType').value || 'home';
+        if (!token) { showToast('يرجى إدخال API Token', 'error'); return; }
+
+        showLoading(true);
+        try {
+          await apiJSON('/api/settings', {
+            method: 'POST',
+            body: JSON.stringify({
+              ecotrackToken: token,
+              ecotrackFromWilaya: fromWilaya,
+              ecotrackDeliveryType: deliveryType
+            })
+          });
+          showToast('تم حفظ الإعدادات ✓', 'success');
+        } catch(e) {
+          showToast('فشل الحفظ: ' + e.message, 'error');
+        } finally {
+          showLoading(false);
+        }
+      };
+
+      window.ecotrackTestConnection = async function() {
+        var token = document.getElementById('setEcotrackToken').value.trim();
+        if (!token) { showToast('أدخل الـ API Token أولاً', 'error'); return; }
+        showLoading(true);
+        try {
+          var res = await apiJSON('/api/shipping/test-ecotrack', {
+            method: 'POST',
+            body: JSON.stringify({ token: token })
+          });
+          showToast(res.message || 'الاتصال ناجح ✓', 'success');
+        } catch(e) {
+          showToast('فشل الاتصال: ' + e.message, 'error');
+        } finally {
+          showLoading(false);
+        }
+      };
+
+      window.ecotrackLoadSettings = async function() {
+        try {
+          var s = await apiJSON('/api/settings');
+          document.getElementById('setEcotrackToken').value = s.ecotrackToken || '';
+          document.getElementById('setEcotrackFromWilaya').value = s.ecotrackFromWilaya || '16';
+          document.getElementById('setEcotrackDeliveryType').value = s.ecotrackDeliveryType || 'home';
+        } catch(e) {}
+      };
+
+      // تحميل الإعدادات تلقائياً عند فتح تبويب Ecotrack
+      document.addEventListener('click', function(e) {
+        var btn = e.target.closest('.tab-btn[data-tab="ecotrack"]');
+        if (btn) setTimeout(window.ecotrackLoadSettings, 200);
+      });
+
+      // تشغيل المراقب
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initObserver);
+      } else {
+        initObserver();
+      }
+
     })();
   </script>
 </body>
