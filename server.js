@@ -1500,7 +1500,7 @@ app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (
 });
 
 app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
-  const { orderIds } = req.body || {};
+  const { orderIds, deliveryType: requestDeliveryType } = req.body || {};
   if (!Array.isArray(orderIds) || orderIds.length === 0) {
     return res.status(400).json({ error: 'لا توجد طلبات محددة' });
   }
@@ -1512,7 +1512,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
     return res.status(400).json({ error: 'إعدادات Ecotrack غير مهيأة — أضف الـ Token من لوحة التحكم' });
   }
   const deliveryTypeRes = await db.execute({ sql: "SELECT value FROM settings WHERE key = 'ecotrackDeliveryType'", args: [] });
-  const defaultDeliveryType = deliveryTypeRes.rows[0]?.value || 'home';
+  const defaultDeliveryType = requestDeliveryType || deliveryTypeRes.rows[0]?.value || 'home';
 
   const shipping = dzship('abdelivery', { token });
   const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
