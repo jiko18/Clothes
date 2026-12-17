@@ -845,6 +845,14 @@
                     <option value="stopdesk">الوكالة (Stop Desk)</option>
                   </select>
                 </div>
+                <div class="fg" style="margin-top:16px;">
+  <label><i class="fa-solid fa-warehouse"></i> معرف الوكالة (Stop Desk ID)</label>
+  <input type="text" id="setEcotrackStopDeskId" placeholder="12345 أو abc-uuid-123"
+         style="direction:ltr;text-align:left;font-family:monospace;font-size:.85rem;">
+  <div style="font-size:.72rem;color:var(--text-gray);margin-top:4px;">
+    مطلوب لإرسال الطلبات كـ "الوكالة". احصل عليه من لوحة تحكم AB Delivery → الوكالات.
+  </div>
+</div>
               </div>
 
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;">
@@ -4115,7 +4123,7 @@
         try {
           await apiJSON('/api/settings', {
             method: 'POST',
-            body: JSON.stringify({ ecotrackToken: token, ecotrackFromWilaya: fromWilaya, ecotrackDeliveryType: deliveryType })
+            body: JSON.stringify({   ecotrackToken: token,   ecotrackFromWilaya: fromWilaya,   ecotrackDeliveryType: deliveryType,   ecotrackStopDeskId: (document.getElementById('setEcotrackStopDeskId')?.value || '').trim() })
           });
           showToast('تم حفظ الإعدادات ✓', 'success');
         } catch(e) {
@@ -4144,6 +4152,7 @@
           document.getElementById('setEcotrackToken').value = s.ecotrackToken || '';
           document.getElementById('setEcotrackFromWilaya').value = s.ecotrackFromWilaya || '16';
           document.getElementById('setEcotrackDeliveryType').value = s.ecotrackDeliveryType || 'home';
+          document.getElementById('setEcotrackStopDeskId').value = s.ecotrackStopDeskId || '';
         } catch(e) {}
       };
 
