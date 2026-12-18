@@ -472,7 +472,6 @@ async function initDB() {
     catch (err) { console.error('❌ Table creation error:', err.message); }
   }
 
-  // ✅ Migration: إضافة أعمدة tracking_number و shipping_status لجدول orders
   try {
     const cols = await db.execute("PRAGMA table_info(orders)");
     const names = cols.rows.map(r => r.name);
@@ -570,11 +569,10 @@ async function initDB() {
     ['telegramChatId', ''],
     ['telegramExtraChatIds', '[]'],
     ['logo', ''],
-    // ✅ إعدادات Ecotrack
     ['ecotrackToken', ''],
     ['ecotrackFromWilaya', '16'],
     ['ecotrackDeliveryType', 'home'],
-    ['ecotrackStopDeskId', ''],   // ✅ جديد — معرف الوكالة (مطلوب لطلبات stopdesk)
+    ['ecotrackStopDeskId', ''],
   ];
   for (const [k, v] of settingsSeeds) {
     try {
@@ -1474,7 +1472,7 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // ============================================================
-// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ مُعدَّل
+// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ محدّث ديناميكياً
 // ============================================================
 app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
   const { token } = req.body || {};
@@ -1499,7 +1497,6 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
     return res.status(400).json({ error: 'لا توجد طلبات محددة' });
   }
 
-  // جلب الإعدادات من قاعدة البيانات
   const settingsRes = await db.execute('SELECT key, value FROM settings');
   const settings = {};
   for (const row of settingsRes.rows) settings[row.key] = row.value;
@@ -1510,10 +1507,17 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
   }
 
   const defaultDeliveryType = requestDeliveryType || settings.ecotrackDeliveryType || 'home';
-  const stopDeskId = (settings.ecotrackStopDeskId || '').trim();
+  const fallbackStopDeskId = (settings.ecotrackStopDeskId || '').trim();
 
   const shipping = dzship('abdelivery', { token });
   const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
+  const desksCache = {}; // cache لجلب الوكالات لكل ولاية داخل نفس الدفعة
+
+  const normalizeCommune = (s) => String(s || '').toLowerCase().trim()
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^a-z0-9\u0600-\u06FF]/g, '');
 
   for (const orderNumber of orderIds) {
     try {
@@ -1538,28 +1542,19 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       });
       const items = itemsRes.rows;
 
-      // تحقق من الهاتف
       const phone = String(o.phone1 || '').replace(/\s/g, '');
       if (!/^0[567]\d{8}$/.test(phone)) {
         throw new Error('رقم هاتف غير صالح (يجب أن يبدأ بـ 05/06/07 ومكون من 10 أرقام)');
       }
 
-      // جلب رمز الولاية
       const wilayaRes = await db.execute({
         sql: 'SELECT code FROM wilayas WHERE name = ?', args: [o.wilaya]
       });
       const wilayaCode = wilayaRes.rows[0]?.code;
       if (!wilayaCode) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
 
-      // تحديد نوع التوصيل النهائي
       const finalDeliveryType = o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType;
 
-      // ✅ إذا كان stopdesk، نتحقق من وجود stopDeskId
-      if (finalDeliveryType === 'stopdesk' && !stopDeskId) {
-        throw new Error('stopDeskId غير مهيأ — أضف معرف الوكالة (Stop Desk ID) في إعدادات التوصيل');
-      }
-
-      // ✅ بناء الطلب بالحقول المطلوبة
       const orderPayload = {
         recipient: {
           fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
@@ -1572,25 +1567,69 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
         codAmount: parseFloat(o.total) || 0,
         reference: o.order_number,
-        type: 1,          // 1 = Livraison
-        weight: 0.5,      // kg
-        fragile: 0,       // 0 = non fragile
+        type: 1,
+        weight: 0.5,
+        fragile: 0,
         note: o.admin_notes || ''
       };
 
-      // ✅ إضافة stopDeskId إذا كانت التوصيلة للوكالة
+      // ✅ حل stopDeskId ديناميكياً لطلبات الوكالة حسب البلدية
       if (finalDeliveryType === 'stopdesk') {
-        orderPayload.stopDeskId = stopDeskId;
+        let resolvedStopDeskId = null;
+
+        // جلب وكالات الولاية (مع كاش)
+        if (!desksCache[wilayaCode]) {
+          try {
+            let desksResp = null;
+            if (typeof shipping.listStopDesks === 'function') {
+              desksResp = await shipping.listStopDesks({ wilayaCode: parseInt(wilayaCode, 10) });
+            } else if (typeof shipping.getStopDesks === 'function') {
+              desksResp = await shipping.getStopDesks({ wilayaCode: parseInt(wilayaCode, 10) });
+            } else if (typeof shipping.desks === 'function') {
+              desksResp = await shipping.desks(parseInt(wilayaCode, 10));
+            }
+            const list = Array.isArray(desksResp)
+              ? desksResp
+              : (desksResp?.desks || desksResp?.data || []);
+            desksCache[wilayaCode] = list;
+          } catch (e) {
+            console.warn(`[Ecotrack] Could not fetch desks for wilaya ${wilayaCode}:`, e.message);
+            desksCache[wilayaCode] = [];
+          }
+        }
+
+        const desksList = desksCache[wilayaCode] || [];
+        const target = normalizeCommune(o.municipality);
+        const found = desksList.find(d =>
+          normalizeCommune(d.communeName) === target ||
+          normalizeCommune(d.name) === target ||
+          normalizeCommune(d.id) === target
+        );
+
+        if (found && found.id) {
+          resolvedStopDeskId = found.id;
+        } else if (o.municipality && o.municipality.trim() && !/[\u0600-\u06FF]/.test(o.municipality)) {
+          // إذا كانت البلدية مكتوبة بالفرنسية/اللاتينية نستخدمها مباشرة
+          resolvedStopDeskId = o.municipality.trim();
+        } else if (fallbackStopDeskId) {
+          resolvedStopDeskId = fallbackStopDeskId;
+        } else if (o.municipality && o.municipality.trim()) {
+          // كحل أخير نستخدم اسم البلدية كما هو
+          resolvedStopDeskId = o.municipality.trim();
+        } else {
+          throw new Error('لا يمكن تحديد وكالة التوصيل (Stop Desk) — البلدية غير محددة');
+        }
+
+        orderPayload.stopDeskId = resolvedStopDeskId;
+        console.log(`[Ecotrack] Resolved stopDeskId for ${orderNumber} (${o.municipality}): ${resolvedStopDeskId}`);
       }
 
-      // ✅ سجل الحمولة كاملة للتشخيص
       console.log(`[Ecotrack] Sending payload for ${orderNumber}:`, JSON.stringify(orderPayload, null, 2));
 
       let parcel;
       try {
         parcel = await shipping.createOrder(orderPayload);
       } catch (apiErr) {
-        // ✅ سجل تفاصيل خطأ API بالكامل
         console.error(`[Ecotrack] API error for ${orderNumber}:`, apiErr.message);
         console.error(`[Ecotrack] Error details:`, JSON.stringify({
           message: apiErr.message,
@@ -1600,10 +1639,8 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         throw apiErr;
       }
 
-      // ✅ سجل الاستجابة كاملة
       console.log(`[Ecotrack] Success response for ${orderNumber}:`, JSON.stringify(parcel));
 
-      // استخراج رقم التتبع (يدعم عدة صيغ)
       const trackingNum = parcel.trackingNumber || parcel.tracking_number || parcel.TrackingNumber || parcel.tracking || '';
       if (!trackingNum) {
         console.warn(`[Ecotrack] No tracking number in response for ${orderNumber}`);
@@ -1629,8 +1666,9 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
   result.success = result.created > 0;
   res.json(result);
 });
+
 // ============================================================
-// 7.c) ECOTRACK DESKS (مؤقت — لمعرفة stopDeskId)
+// 7.c) ECOTRACK DESKS (مؤقت — لمعرفة الوكالات)
 // ============================================================
 app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req, res) => {
   try {
@@ -1659,9 +1697,6 @@ app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req,
   }
 });
 
-// ============================================================
-// 8) SETTINGS ✅ يدعم PUT + POST
-// ============================================================
 // ============================================================
 // 8) SETTINGS ✅ يدعم PUT + POST
 // ============================================================
