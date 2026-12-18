@@ -527,12 +527,12 @@
             <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-shopping-bag"></i></div><div class="stat-info"><h3 id="statOrders">0</h3><p>إجمالي الطلبات</p></div></div>
             <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-coins"></i></div><div class="stat-info">
               <h3 id="statRevenue">0</h3>
-              <p>الإيرادات (د.ج)</p>
+              <p>صافي الإيرادات (د.ج)</p>
               <div class="revenue-controls">
                 <input type="month" id="revenueMonth" onchange="renderRevenue()">
                 <button type="button" onclick="document.getElementById('revenueMonth').value='';renderRevenue()">كل الفترات</button>
               </div>
-              <div class="stat-hint">✓ من الطلبات المُسلَّمة فقط</div>
+              <div class="stat-hint">✓ صافي بدون توصيل — من الطلبات المُسلَّمة فقط</div>
             </div></div>
             <div class="stat-card"><div class="stat-icon orange"><i class="fa-solid fa-clock"></i></div><div class="stat-info"><h3 id="statPending">0</h3><p>قيد الانتظار</p></div></div>
           </div>
@@ -1514,7 +1514,7 @@
         el.value = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2,'0')}`;
       }
     }
-    function renderRevenue() {
+       function renderRevenue() {
       const monthVal = document.getElementById('revenueMonth')?.value || '';
       const delivered = data.orders.filter(o => o.status === 'delivered');
       let filtered = delivered;
@@ -1528,7 +1528,8 @@
           } catch { return false; }
         });
       }
-      const revenue = filtered.reduce((s, o) => s + (Number(o.total) || 0), 0);
+      // ✅ صافي الإيرادات — بدون احتساب التوصيل
+      const revenue = filtered.reduce((s, o) => s + (Number(o.subtotal) || 0), 0);
       document.getElementById('statRevenue').textContent = revenue.toLocaleString();
     }
 
@@ -1557,7 +1558,6 @@
       if (period === 'month') { return new Date(now.getFullYear(), now.getMonth(), 1); }
       return null;
     }
-
     function renderSalesChart() {
       const chartEl = document.getElementById('salesChart');
       if (!chartEl) return;
@@ -1578,14 +1578,15 @@
       deliveredOrders.forEach(o => {
         try {
           const key = new Date(o.createdAt).toISOString().slice(0,10);
-          if (days[key]) days[key].total += (Number(o.total) || 0);
+          // ✅ صافي المبيعات — بدون احتساب التوصيل
+          if (days[key]) days[key].total += (Number(o.subtotal) || 0);
         } catch(e) {}
       });
       const values = Object.values(days);
       values.forEach(d => { if (d.total > maxTotal) maxTotal = d.total; });
       const grandTotal = values.reduce((s, d) => s + d.total, 0);
       const totalEl = document.getElementById('salesTotal');
-      if (totalEl) totalEl.innerHTML = `<i class="fa-solid fa-coins" style="color:var(--primary);"></i> الإجمالي في الفترة: <b style="color:var(--primary-dark);">${grandTotal.toLocaleString()} د.ج</b>`;
+      if (totalEl) totalEl.innerHTML = `<i class="fa-solid fa-coins" style="color:var(--primary);"></i> الإجمالي في الفترة: <b style="color:var(--primary-dark);">${grandTotal.toLocaleString()} د.ج</b> <small style="font-size:.7rem;color:var(--success);font-weight:700;">(صافي بدون توصيل)</small>`;
 
       chartEl.classList.remove('line-chart-wrap');
       chartEl.style.flexDirection = '';
