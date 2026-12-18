@@ -458,6 +458,18 @@ async function initDB() {
       is_auto INTEGER DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     )`,
+    `CREATE TABLE IF NOT EXISTS error_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      error_type TEXT,
+      endpoint TEXT,
+      method TEXT,
+      error_message TEXT,
+      error_stack TEXT,
+      user_username TEXT,
+      request_body TEXT,
+      ip_address TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )`,
     `CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT,
@@ -514,6 +526,8 @@ async function initDB() {
     `CREATE INDEX IF NOT EXISTS idx_deleted_items_type     ON deleted_items(item_type)`,
     `CREATE INDEX IF NOT EXISTS idx_deleted_items_date     ON deleted_items(deleted_at)`,
     `CREATE INDEX IF NOT EXISTS idx_backups_date           ON backups(created_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_error_logs_created     ON error_logs(created_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_error_logs_type        ON error_logs(error_type)`,
   ];
   for (const sql of indexes) {
     try { await db.execute(sql); } catch (err) { console.error('Index err:', err.message); }
@@ -542,9 +556,6 @@ async function initDB() {
     } catch (_) {}
   }
 
-  // ============================================================
-  // ✅ Seed Municipalities (بلديات كل ولاية) — جديد
-  // ============================================================
   const municipalitiesByWilaya = {
     1:  ['أدرار'],
     2:  ['الشلف', 'تنس'],
@@ -693,6 +704,35 @@ async function logAction(username, action, details) {
       args: [username, action, details]
     });
   } catch (e) { console.error('Audit Log error:', e.message); }
+}
+
+// ✅ دالة تسجيل الأخطاء (تُستدعى داخل catch blocks)
+async function logError(err, req, errorType = 'general', extraInfo = null) {
+  try {
+    const errMsg = err?.message || String(err);
+    const errStack = err?.stack || null;
+    let bodyStr = null;
+    if (req?.body) {
+      try { bodyStr = JSON.stringify(req.body).slice(0, 2000); } catch(e) {}
+    }
+    const extra = extraInfo ? JSON.stringify(extraInfo).slice(0, 1000) : null;
+    await db.execute({
+      sql: `INSERT INTO error_logs (error_type, endpoint, method, error_message, error_stack, user_username, request_body, ip_address)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        errorType,
+        req?.path || null,
+        req?.method || null,
+        errMsg + (extra ? ' | ' + extra : ''),
+        errStack,
+        req?.user?.username || null,
+        bodyStr,
+        req?.ip || null
+      ]
+    });
+  } catch (e) {
+    console.error('❌ logError failed:', e.message);
+  }
 }
 
 async function authMiddleware(req, res, next) {
@@ -997,7 +1037,10 @@ app.post('/api/auth/login', async (req, res) => {
       success: true, token, expiresAt,
       user: { id: user.id, username: user.username, role: user.role, full_name: user.full_name, email: user.email }
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    await logError(err, req, 'login');
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/auth/logout', authMiddleware, async (req, res) => {
@@ -1301,7 +1344,11 @@ app.post('/api/products', authMiddleware, async (req, res) => {
     await logAction(req.user.username, 'إضافة منتج', `تم إضافة المنتج ${name}`);
     const product = await getProductWithRelations(id);
     res.json({ success: true, id, product });
-  } catch (err) { console.error('POST /products:', err); res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    console.error('POST /products:', err);
+    await logError(err, req, 'product-save');
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.put('/api/products/:id', authMiddleware, async (req, res) => {
@@ -1338,7 +1385,10 @@ app.put('/api/products/:id', authMiddleware, async (req, res) => {
     await logAction(req.user.username, 'تعديل منتج', `تم تعديل المنتج ${name}`);
     const product = await getProductWithRelations(id);
     res.json({ success: true, product });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    await logError(err, req, 'product-save');
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.delete('/api/products/:id', authMiddleware, async (req, res) => {
@@ -1479,7 +1529,11 @@ app.post('/api/orders', async (req, res) => {
     }
 
     res.json({ success: true, orderId: orderNumber, id: orderId, total });
-  } catch (err) { console.error('POST /orders:', err); res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    console.error('POST /orders:', err);
+    await logError(err, req, 'create-order');
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get('/api/orders', authMiddleware, async (req, res) => {
@@ -1565,7 +1619,7 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // ============================================================
-// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ محدّث ديناميكياً (v3)
+// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ محدّث (v4)
 // ============================================================
 app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
   const { token } = req.body || {};
@@ -1577,6 +1631,7 @@ app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (
     res.json({ message: 'الاتصال ناجح ✓ — Token صحيح' });
   } catch (err) {
     console.error('Ecotrack test error:', err.message);
+    await logError(err, req, 'ecotrack-test');
     res.status(400).json({ error: 'Token غير صحيح: ' + err.message });
   }
 });
@@ -1600,8 +1655,8 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 
   const shipping = dzship('abdelivery', { token });
   const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
-  const desksCache = {};      // cache لجلب الوكالات لكل ولاية داخل نفس الدفعة
-  const communesCache = {};   // cache لبلديات كل ولاية (لتحويل الاسم إلى الصيغة اللاتينية)
+  const desksCache = {};
+  const communesCache = {};
 
   const normalizeCommune = (s) => String(s || '').toLowerCase().trim()
     .replace(/[أإآٱ]/g, 'ا')
@@ -1646,7 +1701,6 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       const finalDeliveryType = o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType;
       const wCode = parseInt(wilayaCode, 10);
 
-      // --- الاسم اللاتيني للبلدية ---
       if (!communesCache[wCode]) {
         const raw = await dzship.communes(wCode);
         const arr = Array.isArray(raw) ? raw : (raw.communes || raw.data || []);
@@ -1658,7 +1712,6 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         Object.values(c).some(v => typeof v === 'string' && normalizeCommune(v) === target));
 
       if (!commune) {
-        // محاولة ثانية: بحث مباشر
         const raw2 = await dzship.communes({ q: o.municipality, wilaya: wCode });
         const arr2 = Array.isArray(raw2) ? raw2 : (raw2.communes || raw2.data || []);
         commune = arr2[0];
@@ -1738,6 +1791,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
           status: apiErr.status, code: apiErr.code, fields: apiErr.fields, message: apiErr.message
         }));
         console.error('[Ecotrack] rawErr:', JSON.stringify(rawErr, null, 2));
+        await logError(apiErr, req, 'ecotrack-push', { orderNumber, payload: orderPayload });
         throw apiErr;
       }
 
@@ -1748,12 +1802,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         console.warn(`[Ecotrack] No tracking number in response for ${orderNumber}`);
       }
 
-      await db.execute({
-        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', updated_at = datetime('now') WHERE id = ?",
-        args: [trackingNum, o.id]
-      });
-
-      // ✅ تحويل الحالة تلقائياً إلى "قيد التوصيل"
+      // ✅ تحديث واحد فقط: رقم التتبع + حالة الشحن + تحويل حالة الطلب إلى "قيد التوصيل"
       await db.execute({
         sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
         args: [trackingNum, o.id]
@@ -1767,10 +1816,12 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 
       await logAction(req.user.username, 'إرسال إلى Ecotrack',
         `تم إرسال الطلب ${orderNumber} — رقم التتبع: ${trackingNum}`);
+
       result.created++;
       result.tracking.push({ orderId: orderNumber, tracking: trackingNum });
     } catch (err) {
       console.error(`Ecotrack push [${orderNumber}] error:`, err.message);
+      await logError(err, req, 'ecotrack-push', { orderNumber });
       result.failed++;
       result.errors.push({ orderId: orderNumber, error: err.message });
     }
@@ -1951,16 +2002,17 @@ app.post('/api/upload', authMiddleware, async (req, res) => {
 });
 
 // ============================================================
-// 13) STATS
+// 13) STATS ✅ صافي الإيرادات (بدون توصيل)
 // ============================================================
 app.get('/api/stats', authMiddleware, async (req, res) => {
   try {
     const productsCount = await db.execute('SELECT COUNT(*) as c FROM products');
     const ordersCount = await db.execute('SELECT COUNT(*) as c FROM orders');
     const pendingCount = await db.execute("SELECT COUNT(*) as c FROM orders WHERE status = 'pending'");
-    const revenue = await db.execute("SELECT COALESCE(SUM(total), 0) as s FROM orders WHERE status = 'delivered'");
+    // ✅ صافي الإيرادات: استخدام subtotal بدل total (بدون احتساب التوصيل)
+    const revenue = await db.execute("SELECT COALESCE(SUM(subtotal), 0) as s FROM orders WHERE status = 'delivered'");
     const last7 = await db.execute(`
-      SELECT DATE(created_at) as day, COALESCE(SUM(total), 0) as total FROM orders
+      SELECT DATE(created_at) as day, COALESCE(SUM(subtotal), 0) as total FROM orders
       WHERE status = 'delivered' AND created_at >= datetime('now', '-7 days')
       GROUP BY DATE(created_at)`);
     const statusCounts = await db.execute('SELECT status, COUNT(*) as c FROM orders GROUP BY status');
@@ -2104,6 +2156,57 @@ app.delete('/api/trash/:id', authMiddleware, adminMiddleware, async (req, res) =
 app.delete('/api/trash', authMiddleware, adminMiddleware, async (req, res) => {
   try { await db.execute('DELETE FROM deleted_items'); res.json({ success: true }); }
   catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ============================================================
+// 14.b) ERROR LOGS ✅ جديد
+// ============================================================
+app.get('/api/error-logs', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const { type, search } = req.query;
+    let sql = 'SELECT * FROM error_logs';
+    const conditions = [];
+    const args = [];
+    if (type && type !== 'all') {
+      conditions.push('error_type = ?');
+      args.push(type);
+    }
+    if (search) {
+      conditions.push('(error_message LIKE ? OR endpoint LIKE ?)');
+      args.push(`%${search}%`, `%${search}%`);
+    }
+    if (conditions.length > 0) sql += ' WHERE ' + conditions.join(' AND ');
+    sql += ' ORDER BY created_at DESC LIMIT 200';
+    const result = await db.execute({ sql, args });
+    res.json(result.rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.get('/api/error-logs/stats', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const totalRes = await db.execute('SELECT COUNT(*) as c FROM error_logs');
+    const last24Res = await db.execute("SELECT COUNT(*) as c FROM error_logs WHERE created_at >= datetime('now', '-1 day')");
+    const byTypeRes = await db.execute('SELECT error_type, COUNT(*) as c FROM error_logs GROUP BY error_type ORDER BY c DESC');
+    res.json({
+      total: Number(totalRes.rows[0].c),
+      last24h: Number(last24Res.rows[0].c),
+      byType: byTypeRes.rows
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/error-logs/:id', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    await db.execute({ sql: 'DELETE FROM error_logs WHERE id = ?', args: [parseInt(req.params.id)] });
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.delete('/api/error-logs', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    await db.execute('DELETE FROM error_logs');
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // ============================================================
