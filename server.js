@@ -1753,9 +1753,20 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         args: [trackingNum, o.id]
       });
 
+      // ✅ تحويل الحالة تلقائياً إلى "قيد التوصيل"
+      await db.execute({
+        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
+        args: [trackingNum, o.id]
+      });
+
+      // ✅ إضافة سجل في تاريخ الحالة
+      await db.execute({
+        sql: `INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, ?, ?)`,
+        args: [o.id, 'out_for_delivery', req.user.user_id, 'تغيير تلقائي بعد الإرسال إلى Ecotrack']
+      });
+
       await logAction(req.user.username, 'إرسال إلى Ecotrack',
         `تم إرسال الطلب ${orderNumber} — رقم التتبع: ${trackingNum}`);
-
       result.created++;
       result.tracking.push({ orderId: orderNumber, tracking: trackingNum });
     } catch (err) {
