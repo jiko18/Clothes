@@ -1629,7 +1629,39 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
   result.success = result.created > 0;
   res.json(result);
 });
+// ============================================================
+// 7.c) ECOTRACK DESKS (مؤقت — لمعرفة stopDeskId)
+// ============================================================
+app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const tokenRes = await db.execute({ sql: "SELECT value FROM settings WHERE key = 'ecotrackToken'", args: [] });
+    const token = tokenRes.rows[0]?.value;
+    if (!token) return res.status(400).json({ error: 'أضف التوكن أولاً' });
 
+    const wilayaCode = parseInt(req.query.wilaya) || 16;
+    const shipping = dzship('abdelivery', { token });
+
+    let desks;
+    if (typeof shipping.listStopDesks === 'function') {
+      desks = await shipping.listStopDesks({ wilayaCode });
+    } else if (typeof shipping.getStopDesks === 'function') {
+      desks = await shipping.getStopDesks({ wilayaCode });
+    } else if (typeof shipping.desks === 'function') {
+      desks = await shipping.desks(wilayaCode);
+    } else {
+      return res.status(500).json({ error: 'دالة جلب الوكالات غير متوفرة في هذا الإصدار' });
+    }
+
+    res.json({ success: true, wilaya: wilayaCode, desks });
+  } catch (err) {
+    console.error('List desks error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// 8) SETTINGS ✅ يدعم PUT + POST
+// ============================================================
 // ============================================================
 // 8) SETTINGS ✅ يدعم PUT + POST
 // ============================================================
