@@ -1630,12 +1630,20 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       try {
         parcel = await shipping.createOrder(orderPayload);
       } catch (apiErr) {
-        console.error(`[Ecotrack] API error for ${orderNumber}:`, apiErr.message);
-        console.error(`[Ecotrack] Error details:`, JSON.stringify({
-          message: apiErr.message,
-          response: apiErr.response?.data || apiErr.response?.body || apiErr.body || null,
-          status: apiErr.response?.status || apiErr.status || null
-        }, null, 2));
+        const rawErr = {
+          name: apiErr?.name,
+          message: apiErr?.message,
+          status: apiErr?.response?.status || apiErr?.status || apiErr?.statusCode || null,
+          responseData: apiErr?.response?.data || apiErr?.response?.body || apiErr?.body || null,
+          cause: apiErr?.cause ? (apiErr.cause.message || apiErr.cause) : null,
+          details: apiErr?.details || apiErr?.errors || null,
+          ownProps: Object.getOwnPropertyNames(apiErr || {}).reduce((acc, k) => {
+            acc[k] = apiErr[k];
+            return acc;
+          }, {})
+        };
+        console.error(`[Ecotrack] API error for ${orderNumber}:`, apiErr?.message);
+        console.error(`[Ecotrack] Error details:`, JSON.stringify(rawErr, null, 2));
         throw apiErr;
       }
 
