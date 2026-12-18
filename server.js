@@ -1472,7 +1472,7 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // ============================================================
-// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ محدّث ديناميكياً
+// 7.b) ECOTRACK SHIPPING INTEGRATION ✅ محدّث ديناميكياً (v3)
 // ============================================================
 app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
   const { token } = req.body || {};
@@ -1480,10 +1480,7 @@ app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (
 
   try {
     const shipping = dzship('abdelivery', { token });
-    if (typeof shipping.testCredentials === 'function') await shipping.testCredentials();
-    else if (typeof shipping.ping === 'function') await shipping.ping();
-    else if (typeof shipping.getWilayas === 'function') await shipping.getWilayas();
-    else if (typeof shipping.getProfile === 'function') await shipping.getProfile();
+    await shipping.desks(16);
     res.json({ message: 'الاتصال ناجح ✓ — Token صحيح' });
   } catch (err) {
     console.error('Ecotrack test error:', err.message);
@@ -1507,11 +1504,11 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
   }
 
   const defaultDeliveryType = requestDeliveryType || settings.ecotrackDeliveryType || 'home';
-  const fallbackStopDeskId = (settings.ecotrackStopDeskId || '').trim();
 
   const shipping = dzship('abdelivery', { token });
   const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
-  const desksCache = {}; // cache لجلب الوكالات لكل ولاية داخل نفس الدفعة
+  const desksCache = {};      // cache لجلب الوكالات لكل ولاية داخل نفس الدفعة
+  const communesCache = {};   // cache لبلديات كل ولاية (لتحويل الاسم إلى الصيغة اللاتينية)
 
   const normalizeCommune = (s) => String(s || '').toLowerCase().trim()
     .replace(/[أإآٱ]/g, 'ا')
@@ -1554,30 +1551,45 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       if (!wilayaCode) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
 
       const finalDeliveryType = o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType;
+      const wCode = parseInt(wilayaCode, 10);
+
+      // --- الاسم اللاتيني للبلدية ---
+      if (!communesCache[wCode]) {
+        const raw = await dzship.communes(wCode);
+        const arr = Array.isArray(raw) ? raw : (raw.communes || raw.data || []);
+        communesCache[wCode] = arr;
+        console.log('[Ecotrack] communes sample:', JSON.stringify(arr[0]));
+      }
+      const target = normalizeCommune(o.municipality);
+      let commune = communesCache[wCode].find(c =>
+        Object.values(c).some(v => typeof v === 'string' && normalizeCommune(v) === target));
+
+      if (!commune) {
+        // محاولة ثانية: بحث مباشر
+        const raw2 = await dzship.communes({ q: o.municipality, wilaya: wCode });
+        const arr2 = Array.isArray(raw2) ? raw2 : (raw2.communes || raw2.data || []);
+        commune = arr2[0];
+      }
+      if (!commune) throw new Error('البلدية غير موجودة في قائمة EcoTrack: ' + o.municipality);
+      const communeName = commune.name || commune.communeName || commune.nameFr;
 
       const orderPayload = {
         recipient: {
           fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
           phone: phone,
-          wilayaCode: parseInt(wilayaCode, 10),
-          communeName: o.municipality || '',
+          wilayaCode: wCode,
+          communeName: communeName,
           addressLine: o.address || ''
         },
         deliveryType: finalDeliveryType,
         productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
         codAmount: parseFloat(o.total) || 0,
         reference: o.order_number,
-        type: 1,
-        weight: 0.5,
-        fragile: 0,
-        note: o.admin_notes || ''
+        weightKg: 0.5,
+        notes: o.admin_notes || ''
       };
 
-      // ✅ حل stopDeskId ديناميكياً لطلبات الوكالة حسب البلدية
       if (finalDeliveryType === 'stopdesk') {
-        let resolvedStopDeskId = null;
-
-        // جلب وكالات الولاية (مع كاش)
         if (!desksCache[wilayaCode]) {
           try {
             let desksResp = null;
@@ -1599,31 +1611,17 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         }
 
         const desksList = desksCache[wilayaCode] || [];
-        const target = normalizeCommune(o.municipality);
+        const tn = normalizeCommune(communeName);
         const found = desksList.find(d =>
-          normalizeCommune(d.communeName) === target ||
-          normalizeCommune(d.name) === target ||
-          normalizeCommune(d.id) === target
-        );
-
-        if (found && found.id) {
-          resolvedStopDeskId = found.id;
-        } else if (o.municipality && o.municipality.trim() && !/[\u0600-\u06FF]/.test(o.municipality)) {
-          // إذا كانت البلدية مكتوبة بالفرنسية/اللاتينية نستخدمها مباشرة
-          resolvedStopDeskId = o.municipality.trim();
-        } else if (fallbackStopDeskId) {
-          resolvedStopDeskId = fallbackStopDeskId;
-        } else if (o.municipality && o.municipality.trim()) {
-          // كحل أخير نستخدم اسم البلدية كما هو
-          resolvedStopDeskId = o.municipality.trim();
-        } else {
-          throw new Error('لا يمكن تحديد وكالة التوصيل (Stop Desk) — البلدية غير محددة');
+          normalizeCommune(d.communeName) === tn || normalizeCommune(d.name) === tn);
+        if (!found || !found.id) {
+          throw new Error('لا توجد وكالة EcoTrack في بلدية ' + o.municipality);
         }
-
-        orderPayload.stopDeskId = resolvedStopDeskId;
-        console.log(`[Ecotrack] Resolved stopDeskId for ${orderNumber} (${o.municipality}): ${resolvedStopDeskId}`);
+        orderPayload.stopDeskId = found.id;
+        orderPayload.communeName = found.communeName || communeName;
       }
 
+      console.log(`[Ecotrack] Prepared order ${orderNumber}: type=${finalDeliveryType}, commune=${communeName}${orderPayload.stopDeskId ? ', stopDeskId=' + orderPayload.stopDeskId : ''}`);
       console.log(`[Ecotrack] Sending payload for ${orderNumber}:`, JSON.stringify(orderPayload, null, 2));
 
       let parcel;
@@ -1643,7 +1641,10 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
           }, {})
         };
         console.error(`[Ecotrack] API error for ${orderNumber}:`, apiErr?.message);
-        console.error(`[Ecotrack] Error details:`, JSON.stringify(rawErr, null, 2));
+        console.error('[Ecotrack] details:', JSON.stringify({
+          status: apiErr.status, code: apiErr.code, fields: apiErr.fields, message: apiErr.message
+        }));
+        console.error('[Ecotrack] rawErr:', JSON.stringify(rawErr, null, 2));
         throw apiErr;
       }
 
