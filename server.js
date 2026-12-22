@@ -5,7 +5,12 @@ const { createClient } = require('@libsql/client');
 const cloudinary = require('cloudinary').v2;
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const dzship = require('dzship').default || require('dzship');
+
+// تُحمَّل عند استعمالها فقط: أي مشكلة في مكتبة الشحن لا توقف المتجر كله
+function getDzship() {
+  const lib = require('dzship');
+  return lib.default || lib;
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,16 +19,29 @@ const PORT = process.env.PORT || 3000;
 // 1) Middleware & Config
 // ============================================================
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// 🔒 الصفحات العامة فقط. لا تستعمل express.static على مجلد المشروع:
+// 🔒 الملفات العامة فقط. لا تستعمل express.static على مجلد المشروع:
 // فهو يحتوي env (مفاتيح قاعدة البيانات وCloudinary) وserver.js
-const PUBLIC_PAGES = ['index.html', 'product.html', 'admin.html'];
-app.get(PUBLIC_PAGES.map(page => '/' + page), (req, res) => {
-  const page = PUBLIC_PAGES.find(p => '/' + p === req.path.toLowerCase());
-  if (!page) return res.status(404).send('File not found');
-  res.sendFile(path.join(__dirname, page));
+const PUBLIC_FILES = {
+  '/index.html': path.join(__dirname, 'index.html'),
+  '/product.html': path.join(__dirname, 'product.html'),
+  '/admin.html': path.join(__dirname, 'admin.html'),
+  '/store.js': path.join(__dirname, 'store.js'),
+  '/store.css': path.join(__dirname, 'store.css')
+};
+app.get(Object.keys(PUBLIC_FILES), (req, res) => {
+  const file = PUBLIC_FILES[req.path.toLowerCase().replace(/\/$/, '')];
+  if (!file) return res.status(404).send('File not found');
+  res.sendFile(file, { headers: { 'Cache-Control': 'no-cache' } });
 });
 
 cloudinary.config({
@@ -153,8 +171,25 @@ async function sanitizeStaleOldRefs() {
 // ============================================================
 // 2) Database Init
 // ============================================================
+// تجهيز الجداول يتطلب مئات الأوامر، لذلك يُنفَّذ مرة واحدة لكل إصدار وليس عند كل تشغيل.
+// ⚠️ ارفع هذا الرقم كلما أضفت جدولاً أو عموداً جديداً في initDB
+const SCHEMA_VERSION = 2;
+
+async function runBatch(statements) {
+  if (statements.length) await db.batch(statements, 'write');
+}
+
 async function initDB() {
+  try {
+    const v = await db.execute('SELECT version FROM schema_meta WHERE id = 1');
+    if (v.rows.length && Number(v.rows[0].version) >= SCHEMA_VERSION) {
+      console.log('✅ Database & Tables are ready! 🚀');
+      return;
+    }
+  } catch (_) { /* أول تشغيل: الجدول غير موجود بعد */ }
+
   console.log('🔄 Initializing database...');
+  await db.execute('SELECT 1'); // إن كانت قاعدة البيانات غير متاحة نتوقف هنا ونعيد المحاولة لاحقاً
   await sanitizeStaleOldRefs();
 
   try {
@@ -318,6 +353,7 @@ async function initDB() {
       wilaya TEXT NOT NULL,
       municipality TEXT NOT NULL,
       address TEXT NOT NULL,
+      client_ref TEXT,
       delivery_method TEXT NOT NULL DEFAULT 'home' CHECK(delivery_method IN ('home','agency')),
       delivery_cost REAL NOT NULL DEFAULT 0,
       subtotal REAL NOT NULL DEFAULT 0,
@@ -491,9 +527,10 @@ async function initDB() {
     )`
   ];
 
+  let schemaOk = true;
   for (const sql of tables) {
     try { await db.execute(sql); }
-    catch (err) { console.error('❌ Table creation error:', err.message); }
+    catch (err) { schemaOk = false; console.error('❌ Table creation error:', err.message); }
   }
 
   try {
@@ -514,7 +551,8 @@ async function initDB() {
     ['products', 'track_stock', 'INTEGER NOT NULL DEFAULT 0'],
     ['products', 'hidden_by_stock', 'INTEGER NOT NULL DEFAULT 0'],
     ['order_items', 'stock_deducted', 'INTEGER NOT NULL DEFAULT 0'],
-    ['product_color_images', 'pose', 'TEXT']
+    ['product_color_images', 'pose', 'TEXT'],
+    ['orders', 'client_ref', 'TEXT']
   ];
   for (const [table, column, type] of newColumns) {
     try {
@@ -522,7 +560,7 @@ async function initDB() {
       if (cols.rows.some(c => c.name === column)) continue;
       await db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
       console.log(`✅ Added ${column} column to ${table}`);
-    } catch (e) { console.error(`${table}.${column} migration error:`, e.message); }
+    } catch (e) { schemaOk = false; console.error(`${table}.${column} migration error:`, e.message); }
   }
 
   try {
@@ -543,6 +581,7 @@ async function initDB() {
     `CREATE INDEX IF NOT EXISTS idx_orders_customer        ON orders(customer_id)`,
     `CREATE INDEX IF NOT EXISTS idx_orders_phone           ON orders(phone1)`,
     `CREATE INDEX IF NOT EXISTS idx_orders_created         ON orders(created_at)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_client_ref ON orders(client_ref)`,
     `CREATE INDEX IF NOT EXISTS idx_order_items_order      ON order_items(order_id)`,
     `CREATE INDEX IF NOT EXISTS idx_order_items_product    ON order_items(product_id)`,
     `CREATE INDEX IF NOT EXISTS idx_osh_order              ON order_status_history(order_id)`,
@@ -575,14 +614,11 @@ async function initDB() {
     [51,'أولاد جلال'],[52,'بني عباس'],[53,'عين صالح'],[54,'عين قزام'],[55,'تقرت'],
     [56,'جانت'],[57,'المغير'],[58,'المنيعة'],
   ];
-  for (const [code, name] of wilayasList) {
-    try {
-      await db.execute({
-        sql: 'INSERT OR IGNORE INTO wilayas (code, name) VALUES (?, ?)',
-        args: [code, name]
-      });
-    } catch (_) {}
-  }
+  try {
+    await runBatch(wilayasList.map(([code, name]) => ({
+      sql: 'INSERT OR IGNORE INTO wilayas (code, name) VALUES (?, ?)', args: [code, name]
+    })));
+  } catch (e) { schemaOk = false; console.error('❌ wilayas seed error:', e.message); }
 
   const municipalitiesByWilaya = {
     1:  ['أدرار'],
@@ -645,34 +681,12 @@ async function initDB() {
     58: ['المنيعة'],
   };
 
-  let totalMunicipalities = 0;
-  for (const [wilayaCode, municipalities] of Object.entries(municipalitiesByWilaya)) {
-    try {
-      const wRes = await db.execute({
-        sql: 'SELECT id FROM wilayas WHERE code = ?',
-        args: [parseInt(wilayaCode, 10)]
-      });
-      if (wRes.rows.length === 0) {
-        console.warn(`⚠️ Wilaya code ${wilayaCode} not found — skipping its municipalities`);
-        continue;
-      }
-      const wilayaId = wRes.rows[0].id;
-      for (const name of municipalities) {
-        try {
-          await db.execute({
-            sql: 'INSERT OR IGNORE INTO municipalities (wilaya_id, name) VALUES (?, ?)',
-            args: [wilayaId, name]
-          });
-          totalMunicipalities++;
-        } catch (e) {
-          console.error(`❌ Failed to insert ${name} for wilaya ${wilayaCode}:`, e.message);
-        }
-      }
-    } catch (e) {
-      console.error(`❌ Error querying wilaya ${wilayaCode}:`, e.message);
-    }
-  }
-  console.log(`✅ Seeded ${totalMunicipalities} municipalities across ${Object.keys(municipalitiesByWilaya).length} wilayas`);
+  try {
+    await runBatch(Object.entries(municipalitiesByWilaya).flatMap(([code, names]) => names.map(name => ({
+      sql: 'INSERT OR IGNORE INTO municipalities (wilaya_id, name) SELECT id, ? FROM wilayas WHERE code = ?',
+      args: [name, parseInt(code, 10)]
+    }))));
+  } catch (e) { schemaOk = false; console.error('❌ municipalities seed error:', e.message); }
 
   for (const [name, value] of [
     ['primary', '#ff6b81'],
@@ -690,21 +704,19 @@ async function initDB() {
 
   const settingsSeeds = [
     ['storeName', 'NOVA STORE'],
-    ['phone', '0550 00 00 00'],
-    ['email', 'contact@babyshop.dz'],
-    ['address', 'الجزائر العاصمة، الجزائر'],
+    ['phone', ''],
+    ['email', ''],
+    ['address', ''],
     ['facebook', '#'], ['instagram', '#'], ['tiktok', '#'], ['whatsapp', '#'],
     ['topBarText', 'توصيل لجميع الولايات | الدفع عند الاستلام '],
     ['searchPlaceholder', 'ابحث عن ملابس، أحذية، إكسسوارات...'],
-    ['footerCopyright', '© 2025 NOVA STORE - جميع الحقوق محفوظة'],
+    ['footerCopyright', '© NOVA STORE - جميع الحقوق محفوظة'],
     ['telegramBotToken', ''],
     ['telegramChatId', ''],
     ['telegramExtraChatIds', '[]'],
     ['logo', ''],
     ['ecotrackToken', ''],
-    ['ecotrackFromWilaya', '16'],
     ['ecotrackDeliveryType', 'home'],
-    ['ecotrackStopDeskId', ''],
   ];
   for (const [k, v] of settingsSeeds) {
     try {
@@ -715,14 +727,56 @@ async function initDB() {
     } catch (_) {}
   }
 
+  // بيانات وهمية كانت تُزرع في النسخ القديمة وتظهر للزبائن كأنها حقيقية
+  try {
+    await db.execute("UPDATE settings SET value = '' WHERE (key = 'phone' AND value = '0550 00 00 00') OR (key = 'email' AND value = 'contact@babyshop.dz')");
+  } catch (_) {}
+
+  if (schemaOk) {
+    await db.execute('CREATE TABLE IF NOT EXISTS schema_meta (id INTEGER PRIMARY KEY, version INTEGER NOT NULL)');
+    await db.execute({
+      sql: 'INSERT INTO schema_meta (id, version) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET version = excluded.version',
+      args: [SCHEMA_VERSION]
+    });
+  }
   console.log('✅ Database & Tables are ready! 🚀');
 }
+
+// كل طلبات /api تنتظر جاهزية الجداول؛ وإن فشل التجهيز يُعاد مع الطلب التالي
+let dbReady = null;
+function ensureDB() {
+  if (!dbReady) dbReady = initDB().catch(err => { dbReady = null; throw err; });
+  return dbReady;
+}
+app.use('/api', async (req, res, next) => {
+  try { await ensureDB(); next(); }
+  catch (err) {
+    console.error('❌ Database unavailable:', err.message);
+    res.status(503).json({ error: 'قاعدة البيانات غير متاحة حالياً، حاول بعد لحظات' });
+  }
+});
 
 // ============================================================
 // 3) Helpers
 // ============================================================
 function generateToken() {
   return crypto.randomBytes(32).toString('hex');
+}
+
+// SQLite يحفظ الوقت بتوقيت UTC دون علامة ("2026-01-01 10:00:00")، فنضيفها حتى لا ينقص الوقت ساعة في المتصفح
+function toIso(value) {
+  if (!value) return value;
+  const text = String(value);
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(text) ? text.replace(' ', 'T') + 'Z' : text;
+}
+
+// 🔒 لا نحفظ كلمات المرور أو التوكنات أو الملفات داخل سجل الأخطاء
+function redactBody(body) {
+  return JSON.stringify(body, (key, value) => {
+    if (/password|token/i.test(key)) return '[مخفي]';
+    if (typeof value === 'string' && value.startsWith('data:')) return '[ملف]';
+    return value;
+  });
 }
 
 async function logAction(username, action, details) {
@@ -741,7 +795,7 @@ async function logError(err, req, errorType = 'general', extraInfo = null) {
     const errStack = err?.stack || null;
     let bodyStr = null;
     if (req?.body) {
-      try { bodyStr = JSON.stringify(req.body).slice(0, 2000); } catch(e) {}
+      try { bodyStr = redactBody(req.body).slice(0, 2000); } catch(e) {}
     }
     const extra = extraInfo ? JSON.stringify(extraInfo).slice(0, 1000) : null;
     await db.execute({
@@ -767,21 +821,21 @@ async function authMiddleware(req, res, next) {
   try {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-    if (!token) return res.status(401).json({ error: 'Missing auth token' });
+    if (!token) return res.status(401).json({ error: 'يرجى تسجيل الدخول أولاً' });
 
     const result = await db.execute({
       sql: `SELECT s.user_id, s.expires_at, u.username, u.role, u.full_name
             FROM sessions s JOIN users u ON u.id = s.user_id
-            WHERE s.token = ?`,
+            WHERE s.token = ? AND u.is_active = 1`,
       args: [token]
     });
 
-    if (result.rows.length === 0) return res.status(401).json({ error: 'Invalid token' });
+    if (result.rows.length === 0) return res.status(401).json({ error: 'الجلسة غير صالحة' });
 
     const session = result.rows[0];
     if (new Date(session.expires_at) < new Date()) {
       await db.execute({ sql: 'DELETE FROM sessions WHERE token = ?', args: [token] });
-      return res.status(401).json({ error: 'Session expired' });
+      return res.status(401).json({ error: 'انتهت الجلسة' });
     }
 
     req.user = session;
@@ -810,7 +864,7 @@ async function uploadBase64ToCloudinary(dataUri, folder = 'babyshop/products') {
     return result.secure_url;
   } catch (err) {
     console.error('❌ Cloudinary upload failed:', err.message);
-    return dataUri;
+    throw new Error('تعذّر رفع الصورة — تحقق من الاتصال وحاول من جديد');
   }
 }
 
@@ -900,6 +954,7 @@ async function sendTelegramMessage(text, options = {}) {
         try {
           const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: 'POST',
+            signal: AbortSignal.timeout(6000),
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
@@ -910,6 +965,7 @@ async function sendTelegramMessage(text, options = {}) {
               const plain = chunk.replace(/<[^>]*>/g, '');
               const retryRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
                 method: 'POST',
+                signal: AbortSignal.timeout(6000),
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ chat_id: chatId, text: plain, disable_web_page_preview: true })
               });
@@ -953,12 +1009,7 @@ async function saveToTrash(itemType, itemId, itemName, itemData, user) {
 }
 
 async function createBackup(name, user, isAuto = false) {
-  const products = [];
-  const productRows = await db.execute('SELECT id FROM products ORDER BY id');
-  for (const row of productRows.rows) {
-    const p = await getProductWithRelations(row.id);
-    if (p) products.push(p);
-  }
+  const products = await loadProducts('1=1', [], 'id');
   const settingsRes = await db.execute('SELECT key, value FROM settings');
   const settings = {};
   for (const row of settingsRes.rows) settings[row.key] = row.value;
@@ -970,11 +1021,8 @@ async function createBackup(name, user, isAuto = false) {
   const usersRes = await db.execute('SELECT id, username, email, full_name, role, is_active, created_at FROM users');
   const users = usersRes.rows;
   const ordersRes = await db.execute({ sql: "SELECT * FROM orders ORDER BY created_at DESC LIMIT 1000", args: [] });
-  const orders = [];
-  for (const o of ordersRes.rows) {
-    const itemsRes = await db.execute({ sql: 'SELECT * FROM order_items WHERE order_id = ?', args: [o.id] });
-    orders.push({ ...o, items: itemsRes.rows });
-  }
+  const backupItems = groupBy((await db.execute('SELECT * FROM order_items ORDER BY id')).rows, 'order_id');
+  const orders = ordersRes.rows.map(o => ({ ...o, items: backupItems.get(o.id) || [] }));
 
   const backupData = { version: 2, createdAt: new Date().toISOString(), products, settings, theme, delivery, users, orders };
   const counts = { products: products.length, orders: orders.length, users: users.length };
@@ -1001,7 +1049,7 @@ async function maybeAutoBackup() {
     let shouldBackup = false;
     if (lastRes.rows.length === 0) shouldBackup = true;
     else {
-      const lastDate = new Date(lastRes.rows[0].created_at);
+      const lastDate = new Date(toIso(lastRes.rows[0].created_at));
       const hoursSince = (Date.now() - lastDate.getTime()) / (1000 * 60 * 60);
       if (hoursSince >= 24) shouldBackup = true;
     }
@@ -1029,12 +1077,36 @@ app.get('/api/health', async (req, res) => {
 // ============================================================
 // 5) AUTH
 // ============================================================
+const MIN_PASSWORD = 8;
+
+// حماية من تخمين كلمة المرور: 8 محاولات خاطئة لكل مستخدم من نفس الجهاز ثم انتظار 15 دقيقة
+const loginFailures = new Map();
+const LOGIN_WINDOW = 15 * 60 * 1000;
+function loginBlocked(key) {
+  const f = loginFailures.get(key);
+  if (!f) return false;
+  if (Date.now() - f.since > LOGIN_WINDOW) { loginFailures.delete(key); return false; }
+  return f.count >= 8;
+}
+function noteLoginFailure(key) {
+  if (loginFailures.size > 5000) loginFailures.clear();
+  const f = loginFailures.get(key);
+  if (f) f.count++; else loginFailures.set(key, { count: 1, since: Date.now() });
+}
+
+app.get('/api/auth/setup-status', async (req, res) => {
+  try {
+    const count = await db.execute('SELECT COUNT(*) as c FROM users');
+    res.json({ needed: Number(count.rows[0].c) === 0 });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.post('/api/auth/setup', async (req, res) => {
   try {
     const count = await db.execute('SELECT COUNT(*) as c FROM users');
-    if (Number(count.rows[0].c) > 0) return res.status(400).json({ error: 'Setup already done' });
+    if (Number(count.rows[0].c) > 0) return res.status(400).json({ error: 'تم إنشاء حساب الأدمن من قبل' });
     const { username = 'admin', password, email, full_name } = req.body;
-    if (!password || password.length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
+    if (!password || String(password).length < MIN_PASSWORD) return res.status(400).json({ error: `كلمة المرور قصيرة (${MIN_PASSWORD} أحرف على الأقل)` });
     const hash = await bcrypt.hash(password, 10);
     await db.execute({
       sql: `INSERT INTO users (username, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, 'admin')`,
@@ -1047,12 +1119,16 @@ app.post('/api/auth/setup', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { username, password } = req.body;
-    if (!username || !password) return res.status(400).json({ error: 'Missing credentials' });
+    if (!username || !password) return res.status(400).json({ error: 'أدخل اسم المستخدم وكلمة المرور' });
+    const attemptKey = `${req.ip}|${username}`;
+    if (loginBlocked(attemptKey)) return res.status(429).json({ error: 'محاولات كثيرة خاطئة — انتظر 15 دقيقة ثم حاول من جديد' });
+    const refuse = () => { noteLoginFailure(attemptKey); return res.status(401).json({ error: 'اسم المستخدم أو كلمة المرور غير صحيحة' }); };
     const result = await db.execute({ sql: 'SELECT * FROM users WHERE username = ? AND is_active = 1', args: [username] });
-    if (result.rows.length === 0) return res.status(401).json({ error: 'Invalid credentials' });
+    if (result.rows.length === 0) return refuse();
     const user = result.rows[0];
-    const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
+    const ok = await bcrypt.compare(String(password), user.password_hash);
+    if (!ok) return refuse();
+    loginFailures.delete(attemptKey);
     const token = generateToken();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     await db.execute({
@@ -1115,7 +1191,7 @@ app.post('/api/users', authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const { username, password, role, full_name, email } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'اسم المستخدم وكلمة المرور مطلوبان' });
-    if (password.length < 4) return res.status(400).json({ error: 'كلمة المرور قصيرة (4 أحرف على الأقل)' });
+    if (String(password).length < MIN_PASSWORD) return res.status(400).json({ error: `كلمة المرور قصيرة (${MIN_PASSWORD} أحرف على الأقل)` });
     if (!['admin', 'staff'].includes(role)) return res.status(400).json({ error: 'دور غير صالح' });
     const existing = await db.execute({ sql: 'SELECT id FROM users WHERE username = ?', args: [username] });
     if (existing.rows.length > 0) return res.status(400).json({ error: 'اسم المستخدم موجود مسبقاً' });
@@ -1133,6 +1209,7 @@ app.put('/api/users/:id', authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     if (id === req.user.user_id) {
+      if (req.body.is_active === false) return res.status(400).json({ error: 'لا يمكنك تعطيل حسابك الخاص' });
       const { role } = req.body;
       if (role && role !== 'admin') return res.status(400).json({ error: 'لا يمكنك تخفيض صلاحياتك الخاصة' });
     }
@@ -1143,7 +1220,7 @@ app.put('/api/users/:id', authMiddleware, adminMiddleware, async (req, res) => {
     if (email !== undefined) { updates.push('email = ?'); args.push(email || null); }
     if (is_active !== undefined) { updates.push('is_active = ?'); args.push(is_active ? 1 : 0); }
     if (password) {
-      if (password.length < 4) return res.status(400).json({ error: 'كلمة المرور قصيرة' });
+      if (String(password).length < MIN_PASSWORD) return res.status(400).json({ error: `كلمة المرور قصيرة (${MIN_PASSWORD} أحرف على الأقل)` });
       const hash = await bcrypt.hash(password, 10);
       updates.push('password_hash = ?'); args.push(hash);
     }
@@ -1151,6 +1228,10 @@ app.put('/api/users/:id', authMiddleware, adminMiddleware, async (req, res) => {
     updates.push("updated_at = datetime('now')");
     args.push(id);
     await db.execute({ sql: `UPDATE users SET ${updates.join(', ')} WHERE id = ?`, args });
+    // تغيير كلمة المرور أو تعطيل الحساب يُخرج المستخدم من كل أجهزته (ما عدا جلستي الحالية)
+    if (password || is_active === false) {
+      await db.execute({ sql: 'DELETE FROM sessions WHERE user_id = ? AND token <> ?', args: [id, req.token] });
+    }
     await logAction(req.user.username, 'تعديل مستخدم', `تم تعديل المستخدم رقم ${id}`);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -1166,7 +1247,10 @@ app.delete('/api/users/:id', authMiddleware, adminMiddleware, async (req, res) =
       await saveToTrash('user', id, uData.username, uData, req.user);
       await logAction(req.user.username, 'حذف مستخدم', `تم حذف المستخدم ${uData.username}`);
     }
-    await db.execute({ sql: 'DELETE FROM users WHERE id = ?', args: [id] });
+    await runBatch([
+      { sql: 'DELETE FROM sessions WHERE user_id = ?', args: [id] },
+      { sql: 'DELETE FROM users WHERE id = ?', args: [id] }
+    ]);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1201,7 +1285,7 @@ app.post('/api/telegram/test', authMiddleware, adminMiddleware, async (req, res)
 // hidden_by_stock = 1 → أُخفي تلقائياً بسبب النفاد، فيعود تلقائياً عند توفر الكمية
 // ============================================================
 class StockError extends Error {
-  constructor(message, productId) { super(message); this.productId = productId; }
+  constructor(message, productId, code = 'OUT_OF_STOCK') { super(message); this.productId = productId; this.code = code; }
 }
 
 // null / '' = بدون عدد محدد ، undefined = لم يتغير
@@ -1303,7 +1387,7 @@ async function getSessionRole(req) {
   const header = req.headers.authorization || '';
   if (!header.startsWith('Bearer ')) return null;
   const s = await db.execute({
-    sql: 'SELECT s.expires_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?', args: [header.slice(7)]
+    sql: 'SELECT s.expires_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.is_active = 1', args: [header.slice(7)]
   });
   if (s.rows.length === 0 || new Date(s.rows[0].expires_at) < new Date()) return null;
   return s.rows[0].role;
@@ -1319,38 +1403,53 @@ function toPublicProduct(product) {
 // ============================================================
 // 6) PRODUCTS
 // ============================================================
+function groupBy(rows, key) {
+  const map = new Map();
+  for (const row of rows) {
+    if (!map.has(row[key])) map.set(row[key], []);
+    map.get(row[key]).push(row);
+  }
+  return map;
+}
+
+// كل المنتجات المطلوبة مع ألوانها وصورها وأعمارها في رحلة واحدة إلى قاعدة البيانات
+async function loadProducts(where, args = [], orderBy = 'created_at DESC, id DESC') {
+  const ids = `SELECT id FROM products WHERE ${where}`;
+  const [products, colors, images, ages, details] = await db.batch([
+    { sql: `SELECT * FROM products WHERE ${where} ORDER BY ${orderBy}`, args },
+    { sql: `SELECT * FROM product_colors WHERE product_id IN (${ids}) ORDER BY sort_order, id`, args },
+    { sql: `SELECT * FROM product_color_images WHERE color_id IN (SELECT id FROM product_colors WHERE product_id IN (${ids})) ORDER BY is_main DESC, sort_order, id`, args },
+    { sql: `SELECT * FROM product_ages WHERE product_id IN (${ids}) ORDER BY sort_order, id`, args },
+    { sql: `SELECT * FROM product_details WHERE product_id IN (${ids}) ORDER BY sort_order, id`, args }
+  ], 'read');
+  const colorsOf = groupBy(colors.rows, 'product_id');
+  const imagesOf = groupBy(images.rows, 'color_id');
+  const agesOf = groupBy(ages.rows, 'product_id');
+  const detailsOf = groupBy(details.rows, 'product_id');
+  return products.rows.map(p => buildProduct(p, colorsOf.get(p.id) || [], imagesOf, agesOf.get(p.id) || [], detailsOf.get(p.id) || []));
+}
+
 async function getProductWithRelations(id) {
-  const p = await db.execute({ sql: 'SELECT * FROM products WHERE id = ?', args: [id] });
-  if (p.rows.length === 0) return null;
-  const product = p.rows[0];
+  return (await loadProducts('id = ?', [id]))[0] || null;
+}
 
-  const colorsRes = await db.execute({ sql: 'SELECT * FROM product_colors WHERE product_id = ? ORDER BY sort_order, id', args: [id] });
-  const agesRes = await db.execute({ sql: 'SELECT * FROM product_ages WHERE product_id = ? ORDER BY sort_order, id', args: [id] });
-  const detailsRes = await db.execute({ sql: 'SELECT * FROM product_details WHERE product_id = ? ORDER BY sort_order, id', args: [id] });
-
-  const flatColors = [];
-  for (const c of colorsRes.rows) {
-    const imgs = await db.execute({
-      sql: 'SELECT * FROM product_color_images WHERE color_id = ? ORDER BY is_main DESC, sort_order, id',
-      args: [c.id]
-    });
-    const images = imgs.rows.map(r => r.media_url);
-    const mainRow = imgs.rows.find(r => Number(r.is_main) === 1) || imgs.rows[0];
-
+function buildProduct(product, colorRows, imagesOf, ageRows, detailRows) {
+  const flatColors = colorRows.map(c => {
+    const imgs = imagesOf.get(c.id) || [];
+    const images = imgs.map(r => r.media_url);
     let comboAvailableAges = [];
     if (c.combo_available_ages) {
-      try { comboAvailableAges = JSON.parse(c.combo_available_ages); } catch(e) { comboAvailableAges = []; }
+      try { comboAvailableAges = JSON.parse(c.combo_available_ages); } catch (e) { comboAvailableAges = []; }
     }
-
-    flatColors.push({
+    return {
       id: c.id, name: c.name, hex: c.hex,
       comboName: c.combo_name || null, partLabel: c.part_label || null,
       comboAvailableAges,
-      image: mainRow ? mainRow.media_url : '',
+      image: images[0] || '',
       images: images.length ? images : [''],
-      imagePoses: imgs.rows.map(r => r.pose || '')
-    });
-  }
+      imagePoses: imgs.map(r => r.pose || '')
+    };
+  });
 
   const isSet = !!Number(product.is_set);
   let combos = null;
@@ -1376,15 +1475,15 @@ async function getProductWithRelations(id) {
     badge: product.badge, badgeType: product.badge_type,
     badgeColor: product.badge_color || '#feca57',
     badgeColorName: product.badge_color_name || 'أصفر فاتح',
-    description: product.description, 
+    description: product.description,
     stockQuantity: Number(product.track_stock) ? Number(product.stock_quantity) : null,
     hiddenByStock: !!Number(product.hidden_by_stock),
     isActive: !!Number(product.is_active), hidden: !Number(product.is_active),
     isSet, combos, viewsCount: product.views_count, salesCount: product.sales_count,
     colors: flatColors,
-    ages: agesRes.rows.map(a => a.age_label),
-    details: detailsRes.rows.map(d => d.detail_text),
-    createdAt: product.created_at, updatedAt: product.updated_at
+    ages: ageRows.map(a => a.age_label),
+    details: detailRows.map(d => d.detail_text),
+    createdAt: toIso(product.created_at), updatedAt: toIso(product.updated_at)
   };
 }
 
@@ -1392,20 +1491,14 @@ app.get('/api/products', async (req, res) => {
   try {
     const { category, gender, search, include_hidden } = req.query;
     const staff = await isLoggedIn(req);
-    let sql = 'SELECT id FROM products WHERE 1=1';
+    let sql = '1=1';
     const args = [];
     if (!staff || include_hidden !== '1') sql += ' AND is_active = 1';
     if (category && category !== 'all') { sql += ' AND category = ?'; args.push(category); }
     if (gender && gender !== 'all') { sql += " AND (gender = ? OR gender = 'both')"; args.push(gender); }
     if (search) { sql += ' AND (name LIKE ? OR category_label LIKE ?)'; args.push(`%${search}%`, `%${search}%`); }
-    sql += ' ORDER BY created_at DESC';
-    const result = await db.execute({ sql, args });
-    const products = [];
-    for (const row of result.rows) {
-      const p = await getProductWithRelations(row.id);
-      if (p) products.push(staff ? p : toPublicProduct(p));
-    }
-    res.json(products);
+    const products = await loadProducts(sql, args);
+    res.json(staff ? products : products.map(toPublicProduct));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -1413,62 +1506,57 @@ app.get('/api/products/:id', async (req, res) => {
   try {
     const product = await getProductWithRelations(parseInt(req.params.id));
     const staff = await isLoggedIn(req);
-    if (!product || (product.hidden && !staff)) return res.status(404).json({ error: 'Product not found' });
+    if (!product || (product.hidden && !staff)) return res.status(404).json({ error: 'المنتج غير موجود' });
     await db.execute({ sql: 'UPDATE products SET views_count = views_count + 1 WHERE id = ?', args: [product.id] });
     res.json(staff ? product : toPublicProduct(product));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// يستبدل ألوان المنتج وصوره وأعماره وتفاصيله دفعة واحدة: إما يُحفظ كل شيء أو لا يتغير شيء
 async function saveProductRelations(productId, colors, ages, details) {
-  await db.execute({ sql: 'DELETE FROM product_colors WHERE product_id = ?', args: [productId] });
-  await db.execute({ sql: 'DELETE FROM product_ages WHERE product_id = ?', args: [productId] });
-  await db.execute({ sql: 'DELETE FROM product_details WHERE product_id = ?', args: [productId] });
+  const statements = deleteProductRelations(productId);
 
-  if (Array.isArray(colors)) {
-    for (let ci = 0; ci < colors.length; ci++) {
-      const c = colors[ci];
-      if (!c || !c.name) continue;
-      const comboAgesJson = Array.isArray(c.comboAvailableAges) && c.comboAvailableAges.length
-        ? JSON.stringify(c.comboAvailableAges) : null;
-      const colorRes = await db.execute({
-        sql: 'INSERT INTO product_colors (product_id, name, hex, combo_name, part_label, combo_available_ages, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        args: [productId, c.name, c.hex || '#cccccc', c.comboName || null, c.partLabel || null, comboAgesJson, ci]
-      });
-      const colorId = Number(colorRes.lastInsertRowid);
-      let imgs = [];
-      const poses = Array.isArray(c.imagePoses) ? c.imagePoses : [];
-      if (Array.isArray(c.images) && c.images.length) imgs = c.images.map((url, i) => ({ url, pose: poses[i] || null })).filter(m => m.url);
-      else if (c.image) imgs = [{ url: c.image, pose: null }];
-      for (let ii = 0; ii < imgs.length; ii++) {
-        const finalUrl = await uploadBase64ToCloudinary(imgs[ii].url, `babyshop/products/${productId}`);
-        await db.execute({
-          sql: `INSERT INTO product_color_images (color_id, media_url, media_type, is_main, sort_order, pose) VALUES (?, ?, ?, ?, ?, ?)`,
-          args: [colorId, finalUrl, isVideoUrl(finalUrl) ? 'video' : 'image', ii === 0 ? 1 : 0, ii, imgs[ii].pose]
-        });
-      }
-    }
-  }
-
-  if (Array.isArray(ages)) {
-    for (let i = 0; i < ages.length; i++) {
-      const label = typeof ages[i] === 'string' ? ages[i] : (ages[i]?.label || '');
-      if (!label) continue;
-      await db.execute({
-        sql: 'INSERT INTO product_ages (product_id, age_label, sort_order) VALUES (?, ?, ?)',
-        args: [productId, label, i]
+  let ci = 0;
+  for (const c of (Array.isArray(colors) ? colors : [])) {
+    if (!c || !c.name) continue;
+    const comboAgesJson = Array.isArray(c.comboAvailableAges) && c.comboAvailableAges.length
+      ? JSON.stringify(c.comboAvailableAges) : null;
+    statements.push({
+      sql: 'INSERT INTO product_colors (product_id, name, hex, combo_name, part_label, combo_available_ages, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [productId, c.name, c.hex || '#cccccc', c.comboName || null, c.partLabel || null, comboAgesJson, ci]
+    });
+    let imgs = [];
+    const poses = Array.isArray(c.imagePoses) ? c.imagePoses : [];
+    if (Array.isArray(c.images) && c.images.length) imgs = c.images.map((url, i) => ({ url, pose: poses[i] || null })).filter(m => m.url);
+    else if (c.image) imgs = [{ url: c.image, pose: null }];
+    for (let ii = 0; ii < imgs.length; ii++) {
+      const finalUrl = await uploadBase64ToCloudinary(imgs[ii].url, `babyshop/products/${productId}`);
+      statements.push({
+        sql: `INSERT INTO product_color_images (color_id, media_url, media_type, is_main, sort_order, pose)
+              VALUES ((SELECT id FROM product_colors WHERE product_id = ? AND sort_order = ?), ?, ?, ?, ?, ?)`,
+        args: [productId, ci, finalUrl, isVideoUrl(finalUrl) ? 'video' : 'image', ii === 0 ? 1 : 0, ii, imgs[ii].pose]
       });
     }
+    ci++;
   }
 
-  if (Array.isArray(details)) {
-    for (let i = 0; i < details.length; i++) {
-      if (!details[i]) continue;
-      await db.execute({
-        sql: 'INSERT INTO product_details (product_id, detail_text, sort_order) VALUES (?, ?, ?)',
-        args: [productId, details[i], i]
-      });
-    }
-  }
+  (Array.isArray(ages) ? ages : []).forEach((age, i) => {
+    const label = typeof age === 'string' ? age.trim() : (age?.label || '');
+    if (label) statements.push({ sql: 'INSERT INTO product_ages (product_id, age_label, sort_order) VALUES (?, ?, ?)', args: [productId, label, i] });
+  });
+  (Array.isArray(details) ? details : []).forEach((detail, i) => {
+    if (detail) statements.push({ sql: 'INSERT INTO product_details (product_id, detail_text, sort_order) VALUES (?, ?, ?)', args: [productId, String(detail), i] });
+  });
+  await runBatch(statements);
+}
+
+function deleteProductRelations(productId) {
+  return [
+    { sql: 'DELETE FROM product_color_images WHERE color_id IN (SELECT id FROM product_colors WHERE product_id = ?)', args: [productId] },
+    { sql: 'DELETE FROM product_colors WHERE product_id = ?', args: [productId] },
+    { sql: 'DELETE FROM product_ages WHERE product_id = ?', args: [productId] },
+    { sql: 'DELETE FROM product_details WHERE product_id = ?', args: [productId] }
+  ];
 }
 
 app.post('/api/products', authMiddleware, async (req, res) => {
@@ -1478,7 +1566,8 @@ app.post('/api/products', authMiddleware, async (req, res) => {
       badge, badgeType, badgeColor, badgeColorName, description,
       colors, ages, details, stockQuantity, isSet, hidden
     } = req.body;
-    if (!name || price === undefined) return res.status(400).json({ error: 'name and price are required' });
+    if (!name || price === undefined) return res.status(400).json({ error: 'اسم المنتج والسعر مطلوبان' });
+    if (!(Number(price) > 0)) return res.status(400).json({ error: 'السعر يجب أن يكون أكبر من 0' });
     const stock = parseStockInput(stockQuantity) ?? null;
     const slug = (name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w\u0600-\u06FF-]/g, '') || 'product') + '-' + Date.now();
     const effectiveActive = hidden ? 0 : 1;
@@ -1520,7 +1609,8 @@ app.put('/api/products/:id', authMiddleware, async (req, res) => {
     } = req.body;
 
     const current = await db.execute({ sql: 'SELECT is_active FROM products WHERE id = ?', args: [id] });
-    if (current.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
+    if (current.rows.length === 0) return res.status(404).json({ error: 'المنتج غير موجود' });
+    if (!name || !(Number(price) > 0)) return res.status(400).json({ error: 'اسم المنتج والسعر مطلوبان' });
 
     const stock = parseStockInput(stockQuantity);
     let effectiveActive;
@@ -1592,7 +1682,11 @@ app.delete('/api/products/:id', authMiddleware, async (req, res) => {
       await saveToTrash('product', id, product.name, product, req.user);
       await logAction(req.user.username, 'حذف منتج', `تم حذف المنتج ${product.name}`);
     }
-    await db.execute({ sql: 'DELETE FROM products WHERE id = ?', args: [id] });
+    await runBatch([
+      ...deleteProductRelations(id),
+      { sql: 'UPDATE order_items SET product_id = NULL WHERE product_id = ?', args: [id] },
+      { sql: 'DELETE FROM products WHERE id = ?', args: [id] }
+    ]);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1600,105 +1694,130 @@ app.delete('/api/products/:id', authMiddleware, async (req, res) => {
 // ============================================================
 // 7) ORDERS
 // ============================================================
+const cleanText = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+// "0550 12 34 56" أو "+213 550 12 34 56" ← "0550123456"
+const cleanPhone = (value) => String(value ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  .replace(/[^\d+]/g, '').replace(/^(\+|00)213/, '0').replace(/^00/, '0');
+
+// يطابق سطراً من السلة مع المنتج الحقيقي: الاسم واللون والعمر والسعر من قاعدة البيانات، لا مما أرسله المتصفح
+function resolveCartItem(it, product) {
+  const outdated = (msg) => new StockError(msg, product.id, 'CART_OUTDATED');
+  const options = product.isSet ? (product.combos || []) : product.colors;
+  let option = options[parseInt(it.colorIndex)];
+  if (it.colorName && (!option || option.name !== it.colorName)) option = options.find(o => o.name === it.colorName);
+  if (!option) throw outdated(`اللون الذي اخترته من "${product.name}" لم يعد متوفراً — اختره من جديد`);
+
+  const age = String(it.age ?? '');
+  const ages = product.isSet && option.availableAges.length ? option.availableAges : product.ages;
+  if (ages.length && !ages.includes(age)) throw outdated(`العمر الذي اخترته من "${product.name}" لم يعد متوفراً — اختره من جديد`);
+
+  const price = Number(product.price);
+  if (it.price !== undefined && Number(it.price) !== price) {
+    throw new StockError(`تغيّر سعر "${product.name}" إلى ${price.toLocaleString('en-US')} د.ج — راجع السلة ثم أكّد الطلب`, product.id, 'PRICE_CHANGED');
+  }
+  const qty = parseInt(it.qty);
+  const media = (option.images || []).filter(Boolean);
+  return {
+    product_id: product.id, product_name: product.name,
+    color_name: product.isSet ? `${option.name} (${option.parts.map(p => `${p.label}: ${p.name}`).join('، ')})` : option.name,
+    color_hex: product.isSet ? (option.parts[0]?.hex || '') : option.hex,
+    age_label: age, quantity: qty, unit_price: price, total_price: qty * price,
+    product_image: media.find(u => !isVideoUrl(u)) || media[0] || ''
+  };
+}
+
+async function findOrderByClientRef(ref) {
+  if (!ref) return null;
+  const r = await db.execute({ sql: 'SELECT id, order_number, total FROM orders WHERE client_ref = ?', args: [ref] });
+  const o = r.rows[0];
+  return o ? { success: true, orderId: o.order_number, displayId: `ORD-${o.id}`, id: o.id, total: o.total } : null;
+}
+
 app.post('/api/orders', async (req, res) => {
   let reserved = new Map();
+  const body = req.body || {};
+  const clientRef = cleanText(body.clientRef, 80) || null;
   try {
-    const {
-      firstName, lastName, phone1, phone2, wilaya, municipality, address,
-      deliveryMethod, deliveryCost, items, notes
-    } = req.body;
+    const firstName = cleanText(body.firstName, 60), lastName = cleanText(body.lastName, 60);
+    const wilaya = cleanText(body.wilaya, 60), municipality = cleanText(body.municipality, 80);
+    const address = cleanText(body.address, 300), notes = cleanText(body.notes, 500) || null;
+    const phone1 = cleanPhone(body.phone1), phone2 = cleanPhone(body.phone2) || null;
+    const deliveryMethod = body.deliveryMethod === 'agency' ? 'agency' : 'home';
+    const items = body.items;
 
-    if (!firstName || !lastName || !phone1 || !wilaya || !municipality || !address) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!firstName || !lastName || !wilaya || !municipality || !address) {
+      return res.status(400).json({ error: 'يرجى ملء كل الخانات المطلوبة' });
     }
-    if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: 'Cart is empty' });
-
-    // ✅ حجز القطع من المخزون قبل تسجيل أي شيء
-    const stockItems = items.map(it => ({ productId: parseInt(it.productId), qty: parseInt(it.qty) || 1 }));
-    if (stockItems.some(it => !it.productId || it.qty < 1)) return res.status(400).json({ error: 'محتوى السلة غير صالح' });
-    reserved = await reserveStock(stockItems, { onlyVisible: true });
-
-    let customerId = null;
-    const existingCust = await db.execute({ sql: 'SELECT id FROM customers WHERE phone = ?', args: [phone1] });
-    if (existingCust.rows.length > 0) {
-      customerId = existingCust.rows[0].id;
-      await db.execute({
-        sql: `UPDATE customers SET first_name=?, last_name=?, phone2=?, wilaya=?, municipality=?, address=?, updated_at=datetime('now') WHERE id=?`,
-        args: [firstName, lastName, phone2 || null, wilaya, municipality, address, customerId]
-      });
-    } else {
-      const custRes = await db.execute({
-        sql: `INSERT INTO customers (first_name, last_name, phone, phone2, wilaya, municipality, address) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [firstName, lastName, phone1, phone2 || null, wilaya, municipality, address]
-      });
-      customerId = Number(custRes.lastInsertRowid);
+    if (!/^0[567]\d{8}$/.test(phone1)) return res.status(400).json({ error: 'رقم الهاتف غير صحيح: 10 أرقام تبدأ بـ 05 أو 06 أو 07' });
+    if (phone2 && !/^0\d{8,9}$/.test(phone2)) return res.status(400).json({ error: 'رقم الهاتف الثاني غير صحيح' });
+    if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: 'السلة فارغة' });
+    if (items.length > 50 || items.some(it => !it || !parseInt(it.productId) || !(parseInt(it.qty) >= 1) || parseInt(it.qty) > 999)) {
+      return res.status(400).json({ error: 'محتوى السلة غير صالح' });
     }
 
-    let subtotal = 0;
-    const preparedItems = [];
-    for (const it of items) {
-      const qty = parseInt(it.qty) || 1;
-      const price = parseFloat(it.price) || 0;
-      subtotal += qty * price;
-      let productName = 'منتج محذوف';
-      let colorName = it.colorName || '';
-      let colorHex = it.colorHex || '';
-      let productImage = it.image || '';
-      if (it.productId) {
-        const pRes = await db.execute({ sql: 'SELECT name FROM products WHERE id = ?', args: [it.productId] });
-        if (pRes.rows.length > 0) productName = pRes.rows[0].name;
-        if (it.colorIndex !== undefined) {
-          const colorsRes = await db.execute({ sql: 'SELECT * FROM product_colors WHERE product_id = ? ORDER BY sort_order, id', args: [it.productId] });
-          const color = colorsRes.rows[it.colorIndex];
-          if (color) {
-            colorName = color.name;
-            colorHex = color.hex;
-            const imgRes = await db.execute({ sql: 'SELECT media_url FROM product_color_images WHERE color_id = ? ORDER BY is_main DESC, sort_order LIMIT 1', args: [color.id] });
-            if (imgRes.rows.length > 0) productImage = imgRes.rows[0].media_url;
-          }
-        }
+    // نفس الطلب أُعيد إرساله (انقطع الإنترنت بعد وصوله): نعيد الطلب الأول بدل تسجيله مرتين
+    const already = await findOrderByClientRef(clientRef);
+    if (already) return res.json(already);
+
+    const ids = [...new Set(items.map(it => parseInt(it.productId)))];
+    const byId = new Map((await loadProducts(`id IN (${ids.map(() => '?').join(',')})`, ids)).map(p => [p.id, p]));
+    const preparedItems = items.map(it => {
+      const product = byId.get(parseInt(it.productId));
+      if (!product || product.hidden) {
+        throw new StockError(`عذراً، المنتج "${product ? product.name : ''}" نفد ولم يعد متوفراً`, parseInt(it.productId));
       }
-      preparedItems.push({
-        product_id: it.productId || null, product_name: productName,
-        color_name: colorName, color_hex: colorHex, age_label: it.age || '',
-        quantity: qty, unit_price: price, total_price: qty * price, product_image: productImage
-      });
-    }
-
-    const finalDeliveryCost = parseFloat(deliveryCost) || 0;
-    const total = subtotal + finalDeliveryCost;
-    const orderNumber = 'ORD-' + Date.now();
-
-    const orderRes = await db.execute({
-      sql: `INSERT INTO orders
-        (order_number, customer_id, first_name, last_name, phone1, phone2, wilaya, municipality, address,
-         delivery_method, delivery_cost, subtotal, total, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [
-        orderNumber, customerId, firstName, lastName, phone1, phone2 || null,
-        wilaya, municipality, address, deliveryMethod || 'home', finalDeliveryCost,
-        subtotal, total, notes || null
-      ]
+      return resolveCartItem(it, product);
     });
-    const orderId = Number(orderRes.lastInsertRowid);
 
-    for (const pi of preparedItems) {
-      await db.execute({
-        sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image, stock_deducted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [orderId, pi.product_id, pi.product_name, pi.color_name, pi.color_hex, pi.age_label, pi.quantity, pi.unit_price, pi.total_price, pi.product_image,
-               reserved.has(parseInt(pi.product_id)) ? pi.quantity : 0]
-      });
+    // ✅ سعر التوصيل من جدول الأسعار، و0 تعني أن الطريقة غير متاحة لهذه الولاية
+    const priceRes = await db.execute({
+      sql: 'SELECT price FROM delivery_prices WHERE wilaya = ? AND delivery_type = ?', args: [wilaya, deliveryMethod]
+    });
+    const finalDeliveryCost = Number(priceRes.rows[0]?.price) || 0;
+    if (finalDeliveryCost <= 0) return res.status(400).json({ error: 'طريقة التوصيل هذه غير متاحة لولايتك', code: 'DELIVERY_UNAVAILABLE' });
+    if (body.deliveryCost !== undefined && Number(body.deliveryCost) !== finalDeliveryCost) {
+      throw new StockError(`تغيّر سعر التوصيل إلى ${finalDeliveryCost.toLocaleString('en-US')} د.ج — راجع المجموع ثم أكّد الطلب`, null, 'PRICE_CHANGED');
     }
+
+    const subtotal = preparedItems.reduce((sum, pi) => sum + pi.total_price, 0);
+    const total = subtotal + finalDeliveryCost;
+    const orderNumber = `ORD-${Date.now()}-${crypto.randomInt(100, 1000)}`;
+
+    // ✅ حجز القطع من المخزون قبل تسجيل الطلب
+    reserved = await reserveStock(preparedItems.map(pi => ({ productId: pi.product_id, qty: pi.quantity })), { onlyVisible: true });
+
+    // الزبون والطلب وسطوره تُسجَّل كلها معاً أو لا يُسجَّل شيء
+    const customerSql = '(SELECT id FROM customers WHERE phone = ?)';
+    const orderSql = '(SELECT id FROM orders WHERE order_number = ?)';
+    await runBatch([
+      {
+        sql: `INSERT INTO customers (first_name, last_name, phone, phone2, wilaya, municipality, address, total_orders, total_spent)
+              VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+              ON CONFLICT(phone) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, phone2 = excluded.phone2,
+                wilaya = excluded.wilaya, municipality = excluded.municipality, address = excluded.address,
+                total_orders = customers.total_orders + 1, total_spent = customers.total_spent + excluded.total_spent, updated_at = datetime('now')`,
+        args: [firstName, lastName, phone1, phone2, wilaya, municipality, address, total]
+      },
+      {
+        sql: `INSERT INTO orders
+          (order_number, client_ref, customer_id, first_name, last_name, phone1, phone2, wilaya, municipality, address,
+           delivery_method, delivery_cost, subtotal, total, notes)
+          VALUES (?, ?, ${customerSql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [orderNumber, clientRef, phone1, firstName, lastName, phone1, phone2, wilaya, municipality, address,
+          deliveryMethod, finalDeliveryCost, subtotal, total, notes]
+      },
+      ...preparedItems.map(pi => ({
+        sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image, stock_deducted)
+              VALUES (${orderSql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [orderNumber, pi.product_id, pi.product_name, pi.color_name, pi.color_hex, pi.age_label, pi.quantity, pi.unit_price,
+          pi.total_price, pi.product_image, reserved.has(pi.product_id) ? pi.quantity : 0]
+      })),
+      ...preparedItems.map(pi => ({ sql: 'UPDATE products SET sales_count = sales_count + ? WHERE id = ?', args: [pi.quantity, pi.product_id] })),
+      { sql: `INSERT INTO order_status_history (order_id, status, note) VALUES (${orderSql}, 'pending', 'تم إنشاء الطلب')`, args: [orderNumber] }
+    ]);
     reserved = new Map(); // الطلب سُجّل: القطع أصبحت مرتبطة به
-
-    await db.execute({ sql: `INSERT INTO order_status_history (order_id, status, note) VALUES (?, 'pending', 'تم إنشاء الطلب')`, args: [orderId] });
-    await db.execute({ sql: `UPDATE customers SET total_orders = total_orders + 1, total_spent = total_spent + ? WHERE id = ?`, args: [total, customerId] });
-
-    for (const pi of preparedItems) {
-      if (pi.product_id) {
-        await db.execute({ sql: 'UPDATE products SET sales_count = sales_count + ? WHERE id = ?', args: [pi.quantity, pi.product_id] });
-      }
-    }
+    const orderId = Number((await db.execute({ sql: 'SELECT id FROM orders WHERE order_number = ?', args: [orderNumber] })).rows[0].id);
+    const displayId = `ORD-${orderId}`;
 
     try {
       const itemsText = preparedItems.map((pi, i) =>
@@ -1711,8 +1830,8 @@ app.post('/api/orders', async (req, res) => {
 
       const telegramMessage =
         `🛒 <b>طلب جديد وصل!</b>\n\n` +
-        `🔢 <b>رقم الطلب:</b> ${escapeTelegram(orderNumber)}\n` +
-        `🕐 <b>الوقت:</b> ${new Date().toLocaleString('ar-DZ')}\n\n` +
+        `🔢 <b>رقم الطلب:</b> ${displayId}\n` +
+        `🕐 <b>الوقت:</b> ${new Date().toLocaleString('ar-DZ', { timeZone: 'Africa/Algiers' })}\n\n` +
         `👤 <b>الاسم:</b> ${escapeTelegram(firstName)} ${escapeTelegram(lastName)}\n` +
         `📞 <b>الهاتف 1:</b> ${escapeTelegram(phone1)}\n` +
         (phone2 ? `📞 <b>الهاتف 2:</b> ${escapeTelegram(phone2)}\n` : '') +
@@ -1729,13 +1848,16 @@ app.post('/api/orders', async (req, res) => {
       console.error('❌ Telegram prep failed:', tgErr.message);
     }
 
-    res.json({ success: true, orderId: orderNumber, id: orderId, total });
+    res.json({ success: true, orderId: orderNumber, displayId, id: orderId, total });
   } catch (err) {
-    if (err instanceof StockError) return res.status(409).json({ error: err.message, code: 'OUT_OF_STOCK', productId: err.productId });
+    if (err instanceof StockError) return res.status(409).json({ error: err.message, code: err.code, productId: err.productId });
     for (const [productId, qty] of reserved) await returnStock(productId, qty).catch(() => {});
+    // ضغطتان في نفس اللحظة: الثانية تصطدم بـ client_ref فنعيد الطلب الأول
+    const already = await findOrderByClientRef(clientRef).catch(() => null);
+    if (already) return res.json(already);
     console.error('POST /orders:', err);
     await logError(err, req, 'create-order');
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'حدث خطأ أثناء تسجيل الطلب، حاول من جديد' });
   }
 });
 
@@ -1745,20 +1867,23 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
     let sql = 'SELECT * FROM orders';
     const args = [];
     if (status && status !== 'all') { sql += ' WHERE status = ?'; args.push(status); }
-    sql += ' ORDER BY created_at DESC';
-    const result = await db.execute({ sql, args });
+    sql += ' ORDER BY created_at DESC, id DESC';
+    const [result, allItems] = await db.batch([
+      { sql, args },
+      'SELECT * FROM order_items ORDER BY id'
+    ], 'read');
+    const itemsOf = groupBy(allItems.rows, 'order_id');
     const orders = [];
     for (const o of result.rows) {
-      const itemsRes = await db.execute({ sql: 'SELECT * FROM order_items WHERE order_id = ?', args: [o.id] });
       orders.push({
-        id: o.id, orderId: o.order_number, firstName: o.first_name, lastName: o.last_name,
+        id: o.id, displayId: `ORD-${o.id}`, orderId: o.order_number, firstName: o.first_name, lastName: o.last_name,
         phone1: o.phone1, phone2: o.phone2, wilaya: o.wilaya, municipality: o.municipality, address: o.address,
         deliveryMethod: o.delivery_method, deliveryCost: o.delivery_cost, subtotal: o.subtotal,
         discount: o.discount, total: o.total, status: o.status, notes: o.notes, adminNotes: o.admin_notes,
         trackingNumber: o.tracking_number || null,
         shippingStatus: o.shipping_status || null,
-        createdAt: o.created_at, updatedAt: o.updated_at,
-        items: itemsRes.rows.map(r => ({
+        createdAt: toIso(o.created_at), updatedAt: toIso(o.updated_at),
+        items: (itemsOf.get(o.id) || []).map(r => ({
           productId: r.product_id, productName: r.product_name, colorName: r.color_name,
           colorHex: r.color_hex, age: r.age_label, qty: r.quantity, price: r.unit_price,
           total: r.total_price, image: r.product_image
@@ -1773,7 +1898,7 @@ app.get('/api/orders/:id', authMiddleware, async (req, res) => {
   try {
     const key = req.params.id;
     const result = await db.execute({ sql: 'SELECT * FROM orders WHERE order_number = ? OR id = ?', args: [key, parseInt(key) || 0] });
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Order not found' });
+    if (result.rows.length === 0) return res.status(404).json({ error: 'الطلب غير موجود' });
     const o = result.rows[0];
     const itemsRes = await db.execute({ sql: 'SELECT * FROM order_items WHERE order_id = ?', args: [o.id] });
     const historyRes = await db.execute({ sql: 'SELECT * FROM order_status_history WHERE order_id = ? ORDER BY created_at DESC', args: [o.id] });
@@ -1785,13 +1910,13 @@ app.put('/api/orders/:id/status', authMiddleware, async (req, res) => {
   try {
     const { status } = req.body;
     const valid = ['pending', 'confirmed', 'out_for_delivery', 'delivered', 'cancelled'];
-    if (!valid.includes(status)) return res.status(400).json({ error: 'Invalid status' });
+    if (!valid.includes(status)) return res.status(400).json({ error: 'حالة غير صالحة' });
     const key = req.params.id;
     const orderRes = await db.execute({
       sql: 'SELECT id, order_number, status FROM orders WHERE order_number = ? OR id = ?',
       args: [key, parseInt(key) || 0]
     });
-    if (orderRes.rows.length === 0) return res.status(404).json({ error: 'Order not found' });
+    if (orderRes.rows.length === 0) return res.status(404).json({ error: 'الطلب غير موجود' });
     const orderId = orderRes.rows[0].id;
     const orderNumber = orderRes.rows[0].order_number;
     const oldStatus = orderRes.rows[0].status;
@@ -1823,7 +1948,11 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
     await logAction(req.user.username, 'حذف طلب', `تم حذف الطلب ${o.order_number}`);
     // طلب لم يخرج للتوصيل بعد: قطعه ترجع إلى المخزون
     if (['pending', 'confirmed'].includes(o.status)) await releaseOrderStock(o.id);
-    await db.execute({ sql: 'DELETE FROM orders WHERE id = ?', args: [o.id] });
+    await runBatch([
+      { sql: 'DELETE FROM order_items WHERE order_id = ?', args: [o.id] },
+      { sql: 'DELETE FROM order_status_history WHERE order_id = ?', args: [o.id] },
+      { sql: 'DELETE FROM orders WHERE id = ?', args: [o.id] }
+    ]);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1836,7 +1965,7 @@ app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (
   if (!token) return res.status(400).json({ error: 'Token مفقود' });
 
   try {
-    const shipping = dzship('abdelivery', { token });
+    const shipping = getDzship()('abdelivery', { token });
     await shipping.desks(16);
     res.json({ message: 'الاتصال ناجح ✓ — Token صحيح' });
   } catch (err) {
@@ -1863,7 +1992,14 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 
   const defaultDeliveryType = requestDeliveryType || settings.ecotrackDeliveryType || 'home';
 
-  const shipping = dzship('abdelivery', { token });
+  let dzship, shipping;
+  try {
+    dzship = getDzship();
+    shipping = dzship('abdelivery', { token });
+  } catch (err) {
+    await logError(err, req, 'ecotrack-push');
+    return res.status(500).json({ error: 'تعذّر تشغيل مكتبة الشحن: ' + err.message });
+  }
   const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
   const desksCache = {};
   const communesCache = {};
@@ -1875,6 +2011,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
     .replace(/[^a-z0-9\u0600-\u06FF]/g, '');
 
   for (const orderNumber of orderIds) {
+    let displayId = orderNumber;
     try {
       const orderRes = await db.execute({
         sql: 'SELECT * FROM orders WHERE order_number = ?', args: [orderNumber]
@@ -1885,10 +2022,11 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         continue;
       }
       const o = orderRes.rows[0];
+      displayId = `ORD-${o.id}`;
 
       if (o.tracking_number && o.shipping_status === 'created') {
         result.failed++;
-        result.errors.push({ orderId: orderNumber, error: 'تم إرسال الطلب مسبقاً (رقم التتبع: ' + o.tracking_number + ')' });
+        result.errors.push({ orderId: orderNumber, displayId, error: 'تم إرسال الطلب مسبقاً (رقم التتبع: ' + o.tracking_number + ')' });
         continue;
       }
 
@@ -1899,7 +2037,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       });
       const items = itemsRes.rows;
 
-      const phone = String(o.phone1 || '').replace(/\s/g, '');
+      const phone = cleanPhone(o.phone1);
       if (!/^0[567]\d{8}$/.test(phone)) {
         throw new Error('رقم هاتف غير صالح (يجب أن يبدأ بـ 05/06/07 ومكون من 10 أرقام)');
       }
@@ -1917,7 +2055,6 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         const raw = await dzship.communes(wCode);
         const arr = Array.isArray(raw) ? raw : (raw.communes || raw.data || []);
         communesCache[wCode] = arr;
-        console.log('[Ecotrack] communes sample:', JSON.stringify(arr[0]));
       }
       const target = normalizeCommune(o.municipality);
       let commune = communesCache[wCode].find(c =>
@@ -1980,7 +2117,6 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       }
 
       console.log(`[Ecotrack] Prepared order ${orderNumber}: type=${finalDeliveryType}, commune=${communeName}${orderPayload.stopDeskId ? ', stopDeskId=' + orderPayload.stopDeskId : ''}`);
-      console.log(`[Ecotrack] Sending payload for ${orderNumber}:`, JSON.stringify(orderPayload, null, 2));
 
       let parcel;
       try {
@@ -2035,7 +2171,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       console.error(`Ecotrack push [${orderNumber}] error:`, err.message);
       await logError(err, req, 'ecotrack-push', { orderNumber });
       result.failed++;
-      result.errors.push({ orderId: orderNumber, error: err.message });
+      result.errors.push({ orderId: orderNumber, displayId, error: err.message });
     }
   }
 
@@ -2053,7 +2189,7 @@ app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req,
     if (!token) return res.status(400).json({ error: 'أضف التوكن أولاً' });
 
     const wilayaCode = parseInt(req.query.wilaya) || 16;
-    const shipping = dzship('abdelivery', { token });
+    const shipping = getDzship()('abdelivery', { token });
 
     let desks;
     if (typeof shipping.listStopDesks === 'function') {
@@ -2080,7 +2216,7 @@ app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req,
 const PUBLIC_SETTINGS = new Set([
   'logo', 'storeName', 'phone', 'phones', 'email', 'address',
   'facebook', 'instagram', 'tiktok', 'whatsapp',
-  'topBarText', 'searchPlaceholder', 'footerCopyright',
+  'topBarText', 'searchPlaceholder', 'footerCopyright', 'shippingInfo', 'faqInfo',
   'girlsCard', 'boysCard', 'categoryCards'
 ]);
 
@@ -2101,21 +2237,20 @@ async function handleSettingsUpdate(req, res) {
     const currentRes = await db.execute('SELECT key, value FROM settings');
     const currentSettings = {};
     for (const row of currentRes.rows) currentSettings[row.key] = row.value;
-    if (Object.keys(currentSettings).length > 0) {
-      await saveToTrash(
-        'settings', Date.now().toString(),
-        `إعدادات ${new Date().toLocaleString('ar-DZ')}`,
-        currentSettings, req.user
-      );
-    }
-    const settings = req.body || {};
-    for (const [key, value] of Object.entries(settings)) {
-      await db.execute({
-        sql: `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-        args: [key, String(value)]
-      });
-    }
+    // نحفظ ما تغيّر فقط، ونسخة من القيم القديمة تذهب إلى سلة المحذوفات
+    const asText = (v) => v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    const changed = Object.entries(req.body || {}).map(([k, v]) => [k, asText(v)]).filter(([k, v]) => (currentSettings[k] ?? '') !== v);
+    if (!changed.length) return res.json({ success: true });
+    await saveToTrash(
+      'settings', Date.now().toString(),
+      `إعدادات ${new Date().toLocaleString('ar-DZ', { timeZone: 'Africa/Algiers' })}`,
+      Object.fromEntries(changed.map(([k]) => [k, currentSettings[k] ?? ''])), req.user
+    );
+    await runBatch(changed.map(([key, value]) => ({
+      sql: `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+      args: [key, value]
+    })));
     await logAction(req.user.username, 'تعديل الإعدادات', 'تم تحديث إعدادات المتجر');
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -2140,12 +2275,15 @@ app.put('/api/theme', authMiddleware, adminMiddleware, async (req, res) => {
   try {
     const theme = req.body || {};
     for (const [name, value] of Object.entries(theme)) {
-      await db.execute({
-        sql: `INSERT INTO theme_colors (name, color_value, updated_at) VALUES (?, ?, datetime('now'))
-              ON CONFLICT(name) DO UPDATE SET color_value = excluded.color_value, updated_at = datetime('now')`,
-        args: [name, String(value)]
-      });
+      if (!['primary', 'primaryDark', 'secondary', 'accent'].includes(name) || !/^#[0-9a-f]{6}$/i.test(value)) {
+        return res.status(400).json({ error: 'لون غير صالح' });
+      }
     }
+    await runBatch(Object.entries(theme).map(([name, value]) => ({
+      sql: `INSERT INTO theme_colors (name, color_value, updated_at) VALUES (?, ?, datetime('now'))
+            ON CONFLICT(name) DO UPDATE SET color_value = excluded.color_value, updated_at = datetime('now')`,
+      args: [name, value]
+    })));
     await logAction(req.user.username, 'تعديل الألوان', 'تم تحديث ألوان الموقع');
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -2177,21 +2315,26 @@ app.get('/api/delivery/wilaya/:wilaya', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.put('/api/delivery/wilaya/:wilaya', authMiddleware, async (req, res) => {
+// { changes: { "الجزائر": { home: 400, agency: 300 }, ... } } — كل الولايات المعدّلة دفعة واحدة
+app.put('/api/delivery', authMiddleware, async (req, res) => {
   try {
-    const wilaya = decodeURIComponent(req.params.wilaya);
-    const { home, agency } = req.body || {};
-    const upsert = async (type, price) => {
-      if (price === undefined) return;
-      await db.execute({
-        sql: `INSERT INTO delivery_prices (delivery_type, wilaya, price, updated_at) VALUES (?, ?, ?, datetime('now'))
-              ON CONFLICT(delivery_type, wilaya) DO UPDATE SET price = excluded.price, updated_at = datetime('now')`,
-        args: [type, wilaya, Number(price)]
-      });
-    };
-    await upsert('home', home);
-    await upsert('agency', agency);
-    await logAction(req.user.username, 'تعديل التوصيل', `تم تحديث أسعار التوصيل لولاية ${wilaya}`);
+    const known = new Set((await db.execute('SELECT name FROM wilayas')).rows.map(r => r.name));
+    const statements = [];
+    for (const [wilaya, prices] of Object.entries(req.body?.changes || {})) {
+      if (!known.has(wilaya)) return res.status(400).json({ error: `ولاية غير معروفة: ${wilaya}` });
+      for (const type of ['home', 'agency']) {
+        if (prices?.[type] === undefined) continue;
+        const price = Number(prices[type]);
+        if (!Number.isFinite(price) || price < 0) return res.status(400).json({ error: `سعر غير صالح لولاية ${wilaya}` });
+        statements.push({
+          sql: `INSERT INTO delivery_prices (delivery_type, wilaya, price, updated_at) VALUES (?, ?, ?, datetime('now'))
+                ON CONFLICT(delivery_type, wilaya) DO UPDATE SET price = excluded.price, updated_at = datetime('now')`,
+          args: [type, wilaya, price]
+        });
+      }
+    }
+    await runBatch(statements);
+    if (statements.length) await logAction(req.user.username, 'تعديل التوصيل', `تم تحديث أسعار التوصيل لـ ${Object.keys(req.body.changes).length} ولاية`);
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -2215,10 +2358,18 @@ app.get('/api/wilayas/:id/municipalities', async (req, res) => {
 // ============================================================
 // 12) UPLOAD
 // ============================================================
+// توقيع يسمح للمتصفح برفع الملف مباشرة إلى Cloudinary: Vercel يرفض أي طلب أكبر من 4.5 ميجا
+app.post('/api/upload/sign', authMiddleware, (req, res) => {
+  const { cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret } = cloudinary.config();
+  if (!cloudName || !apiKey || !apiSecret) return res.status(500).json({ error: 'إعدادات Cloudinary غير مكتملة على السيرفر' });
+  const params = { folder: 'babyshop/uploads', timestamp: Math.floor(Date.now() / 1000) };
+  res.json({ ...params, cloudName, apiKey, signature: cloudinary.utils.api_sign_request(params, apiSecret) });
+});
+
 app.post('/api/upload', authMiddleware, async (req, res) => {
   try {
     const { file, folder } = req.body;
-    if (!file) return res.status(400).json({ error: 'No file provided' });
+    if (!file) return res.status(400).json({ error: 'لم يتم اختيار ملف' });
     const result = await cloudinary.uploader.upload(file, { folder: folder || 'babyshop/uploads', resource_type: 'auto' });
     res.json({ success: true, url: result.secure_url, public_id: result.public_id, type: result.resource_type });
   } catch (err) { console.error('Upload error:', err); res.status(500).json({ error: err.message }); }
@@ -2332,21 +2483,23 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
       const orderRes = await db.execute({
         sql: `INSERT INTO orders
           (order_number, customer_id, first_name, last_name, phone1, phone2, wilaya, municipality, address,
-           delivery_method, delivery_cost, subtotal, discount, coupon_code, total, status, notes, admin_notes, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           delivery_method, delivery_cost, subtotal, discount, coupon_code, total, status, notes, admin_notes, created_at,
+           tracking_number, shipping_status, client_ref)
+          VALUES (?, (SELECT id FROM customers WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           orderNumber, data.customer_id || null, data.first_name, data.last_name, data.phone1, data.phone2,
           data.wilaya, data.municipality, data.address, data.delivery_method || 'home', data.delivery_cost || 0,
-          data.subtotal || 0, data.discount || 0, data.coupon_code, data.total || 0,
-          data.status || 'pending', data.notes, data.admin_notes,
-          data.created_at || new Date().toISOString()
+          data.subtotal || 0, data.discount || 0, data.coupon_code ?? null, data.total || 0,
+          data.status || 'pending', data.notes ?? null, data.admin_notes ?? null,
+          data.created_at || new Date().toISOString(),
+          data.tracking_number ?? null, data.shipping_status ?? null, data.client_ref ?? null
         ]
       });
       const newOrderId = Number(orderRes.lastInsertRowid);
       reservedForRestore = new Map();
       for (const item of (data.items || [])) {
         await db.execute({
-          sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image, stock_deducted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image, stock_deducted) VALUES (?, (SELECT id FROM products WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [newOrderId, item.product_id, item.product_name, item.color_name, item.color_hex, item.age_label, item.quantity, item.unit_price, item.total_price, item.product_image,
                  (!['pending', 'confirmed'].includes(data.status) || stillReserved.has(item.product_id)) ? (Number(item.stock_deducted) || 0) : 0]
         });
@@ -2453,6 +2606,8 @@ app.delete('/api/error-logs', authMiddleware, adminMiddleware, async (req, res) 
 // ============================================================
 app.get('/api/backups', authMiddleware, adminMiddleware, async (req, res) => {
   try {
+    // على Vercel لا يبقى السيرفر شغالاً في الخلفية، لذلك تُنشأ النسخة اليومية عند فتح اللوحة
+    await maybeAutoBackup();
     const result = await db.execute({
       sql: 'SELECT id, name, description, item_counts, created_by_username, is_auto, created_at FROM backups ORDER BY created_at DESC', args: []
     });
@@ -2544,11 +2699,16 @@ app.get('*', (req, res) => {
 // ============================================================
 // 17) Start & Vercel Serverless Export
 // ============================================================
-initDB()
-  .then(() => {
-    setTimeout(() => { maybeAutoBackup().catch(e => console.error('auto backup:', e)); }, 30 * 1000);
-  })
-  .catch((err) => { console.error('❌ Failed to initialize DB:', err); });
+// أي خطأ غير متوقع (ملف كبير جداً، JSON تالف...) يعود برسالة مفهومة بدل صفحة HTML
+app.use((err, req, res, next) => {
+  const tooBig = err.type === 'entity.too.large';
+  if (!tooBig) console.error('Unhandled:', err.message);
+  res.status(err.status || 500).json({ error: tooBig ? 'الملف كبير جداً' : 'طلب غير صالح' });
+});
+
+ensureDB()
+  .then(() => { if (!process.env.VERCEL) setTimeout(() => maybeAutoBackup(), 30 * 1000).unref(); })
+  .catch((err) => { console.error('❌ Failed to initialize DB:', err.message); });
 
 module.exports = app;
 

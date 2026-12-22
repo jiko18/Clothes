@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NOVA STORE | ملابس وأحذية أطفال</title>
+  <meta name="description" content="ملابس وأحذية وإكسسوارات أطفال في الجزائر. الدفع عند الاستلام والتوصيل إلى المنزل أو الوكالة.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NOVA STORE | ملابس وأحذية أطفال">
+  <meta property="og:description" content="ملابس وأحذية وإكسسوارات أطفال في الجزائر. الدفع عند الاستلام والتوصيل إلى المنزل أو الوكالة.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1166,6 +1171,7 @@
       .cart-item img { width: 65px; height: 65px; }
     }
   </style>
+  <link rel="stylesheet" href="store.css">
 </head>
 <body>
 
@@ -1282,1242 +1288,139 @@
 
   <section class="section" id="productsSection">
     <div class="section-header">
-      <h2>منتجاتنا المميزة</h2>
-      <p>اختر المنتج، لونه، ومقاسه المناسب</p>
+      <h2 id="productsTitle">منتجاتنا المميزة</h2>
+      <p id="productsSubtitle">اختر المنتج، لونه، ومقاسه المناسب</p>
     </div>
-    <div class="products-grid" id="productsGrid"></div>
+    <div class="products-grid" id="productsGrid"><div class="page-note"><i class="fa-solid fa-spinner fa-spin"></i><p>جارٍ التحميل...</p></div></div>
   </section>
 
-  <footer class="footer">
-    <div class="footer-inner">
-      <div class="footer-col">
-        <h4>NOVA STORE</h4>
-        <p>وجهتك الأولى لملابس وأحذية الأطفال في الجزائر. جودة عالية، أسعار منافسة، وتوصيل سريع.</p>
-        <div class="social-links">
-          <a href="#" aria-label="فيسبوك"><i class="fa-brands fa-facebook-f"></i></a>
-          <a href="#" aria-label="إنستغرام"><i class="fa-brands fa-instagram"></i></a>
-          <a href="#" aria-label="تيك توك"><i class="fa-brands fa-tiktok"></i></a>
-          <a href="#" aria-label="واتساب"><i class="fa-brands fa-whatsapp"></i></a>
-        </div>
-      </div>
-      <div class="footer-col">
-        <h4>روابط سريعة</h4>
-        <ul>
-          <li><a href="#">الرئيسية</a></li>
-          <li><a href="#productsSection">المنتجات</a></li>
-          <li><a href="#categoriesSection">التصنيفات</a></li>
-          <li><a href="#" onclick="event.preventDefault(); openCart();">سلة التسوق</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h4>خدمة العملاء</h4>
-        <ul>
-          <li><a href="#"></a></li>
-          <li><a href="#">الشحن والتوصيل</a></li>
-          <li><a href="#">الأسئلة الشائعة</a></li>
-          <li><a href="#">اتصل بنا</a></li>
-        </ul>
-      </div>
-      <div class="footer-col">
-        <h4>تواصل معنا</h4>
-        <p><i class="fa-solid fa-location-dot"></i> الجزائر العاصمة، الجزائر</p>
-        <p><i class="fa-solid fa-phone"></i> 0550 00 00 00</p>
-        <p><i class="fa-solid fa-envelope"></i></p>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      © 2025 NOVA STORE - جميع الحقوق محفوظة | صُنع بحب <i class="fa-solid fa-heart" style="color: var(--primary);"></i> لأطفال الجزائر
-    </div>
-  </footer>
+  <footer class="footer" id="siteFooter"></footer>
 
-  <button class="back-to-top" id="backToTop" aria-label="العودة للأعلى">
-    <i class="fa-solid fa-arrow-up"></i>
-  </button>
-
-  <div class="admin-gate" id="adminGate">
-    <div class="admin-gate-box">
-      <div class="lock-icon"><i class="fa-solid fa-lock"></i></div>
-      <h3 id="gateTitle">بوابة الأدمن</h3>
-      <p id="gateDesc">أدخل كلمة المرور للوصول إلى لوحة التحكم</p>
-      <div class="gate-error" id="gateError"></div>
-      <input type="password" id="gatePassword" placeholder="••••••" maxlength="32" autocomplete="off">
-      <div class="gate-btns">
-        <button class="gate-btn-confirm" id="gateConfirm">تأكيد</button>
-        <button class="gate-btn-cancel" id="gateCancel">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="cart-overlay" id="cartOverlay"></div>
-  <aside class="cart-sidebar" id="cartSidebar" aria-label="سلة التسوق">
-    <div class="cart-header">
-      <h3><i class="fa-solid fa-bag-shopping"></i> سلة التسوق <span id="cartHeaderCount">(0)</span></h3>
-      <button class="cart-close" id="cartClose" aria-label="إغلاق السلة">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-    </div>
-    <div class="cart-body" id="cartBody"></div>
-    <div class="cart-footer" id="cartFooter" style="display:none;">
-      <div class="cart-subtotal">
-        <span>المجموع الفرعي:</span>
-        <strong id="cartSubtotal">0 د.ج</strong>
-      </div>
-      <button class="cart-checkout-btn" id="cartCheckout">
-        <i class="fa-solid fa-credit-card"></i>
-        متابعة الطلب
-      </button>
-      <button class="cart-clear-btn" id="cartClear">
-        <i class="fa-solid fa-trash"></i>
-        تفريغ السلة
-      </button>
-    </div>
-  </aside>
-
-  <div class="edit-modal" id="editModal">
-    <div class="edit-content">
-      <button class="modal-close" onclick="closeEditModal()" aria-label="إغلاق">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-      <img class="edit-product-image" id="editModalImage" src="" alt="">
-      <h3 id="editModalTitle"></h3>
-      <div class="edit-price" id="editModalPrice"></div>
-      <div class="edit-section">
-        <label><i class="fa-solid fa-palette"></i> اللون:</label>
-        <div id="editModalColors" class="color-swatches"></div>
-      </div>
-      <div class="edit-section">
-        <label><i class="fa-solid fa-child"></i> العمر:</label>
-        <div id="editModalAges" class="age-tags"></div>
-      </div>
-      <div class="edit-buttons">
-        <button class="btn-save" onclick="saveEdit()">
-          <i class="fa-solid fa-check"></i> حفظ التعديلات
-        </button>
-        <button class="btn-cancel" onclick="closeEditModal()">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="checkout-modal" id="checkoutModal">
-    <div class="checkout-content">
-      <div class="checkout-header">
-        <h3><i class="fa-solid fa-clipboard-check"></i> إتمام الطلب</h3>
-        <button class="modal-close" onclick="closeCheckout()" style="position:static;" aria-label="إغلاق">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <div class="checkout-body">
-        <form id="checkoutForm" onsubmit="event.preventDefault(); submitOrder();">
-          <div class="form-row">
-            <div class="form-group">
-              <label>الاسم <span class="required">*</span></label>
-              <input type="text" id="checkoutFirstName" required placeholder="الاسم">
-            </div>
-            <div class="form-group">
-              <label>اللقب <span class="required">*</span></label>
-              <input type="text" id="checkoutLastName" required placeholder="اللقب">
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>الولاية <span class="required">*</span></label>
-              <select id="checkoutWilaya" required>
-                <option value="">-- اختر الولاية --</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>البلدية <span class="required">*</span></label>
-              <input type="text" id="checkoutMunicipality" required placeholder="البلدية">
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>رقم الهاتف الأول <span class="required">*</span></label>
-              <input type="tel" id="checkoutPhone1" required placeholder="05XXXXXXXX" pattern="0[5-7][0-9]{8}">
-            </div>
-            <div class="form-group">
-              <label>رقم الهاتف الثاني</label>
-              <input type="tel" id="checkoutPhone2" placeholder="اختياري">
-            </div>
-          </div>
-          <div class="form-group">
-            <label>عنوان الشحن الكامل <span class="required">*</span></label>
-            <textarea id="checkoutAddress" required placeholder="الشارع، رقم المنزل، أي تفاصيل..."></textarea>
-          </div>
-
-          <div class="form-group">
-            <label><i class="fa-solid fa-truck-fast"></i> طريقة التوصيل</label>
-            <div class="delivery-options" id="deliveryOptionsContainer">
-              <label class="delivery-option" id="delivery-home-label">
-                <input type="radio" name="delivery" data-type="home" value="0" checked onchange="updateDeliveryCost()">
-                <div class="delivery-info">
-                  <i class="fa-solid fa-house"></i>
-                  <div>
-                    <strong>توصيل إلى المنزل</strong>
-                    <span id="home-price-label">0 د.ج</span>
-                  </div>
-                </div>
-              </label>
-              <label class="delivery-option" id="delivery-agency-label">
-                <input type="radio" name="delivery" data-type="agency" value="0" onchange="updateDeliveryCost()">
-                <div class="delivery-info">
-                  <i class="fa-solid fa-store"></i>
-                  <div>
-                    <strong>توصيل إلى الوكالة</strong>
-                    <span id="agency-price-label">0 د.ج</span>
-                  </div>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div class="order-summary">
-            <h4><i class="fa-solid fa-receipt"></i> ملخص الطلب</h4>
-            <div class="summary-row">
-              <span>عدد المنتجات:</span>
-              <span id="summaryItemsCount">0</span>
-            </div>
-            <div class="summary-row">
-              <span>المجموع الفرعي:</span>
-              <span id="summarySubtotal">0 د.ج</span>
-            </div>
-            <div class="summary-row">
-              <span>التوصيل:</span>
-              <span id="summaryDelivery">0 د.ج</span>
-            </div>
-            <div class="summary-row total">
-              <span>الإجمالي:</span>
-              <span id="summaryTotal">0 د.ج</span>
-            </div>
-          </div>
-        </form>
-      </div>
-      <div class="checkout-footer">
-        <button class="btn-confirm-order" id="btnConfirmOrder" onclick="submitOrder()">
-          <i class="fa-solid fa-check-circle"></i>
-          تأكيد الطلب
-        </button>
-      </div>
-    </div>
-  </div>
-
+  <script src="store.js"></script>
   <script>
-    // ==================== البيانات الافتراضية ====================
-    const DEFAULT_SETTINGS = {
-      storeName: 'NOVA STORE',
-      logo: '',
-      phone: '0550 00 00 00',
-      email: 'contact@babyshop.dz',
-      address: 'الجزائر العاصمة، الجزائر',
-      facebook: '#', instagram: '#', tiktok: '#', whatsapp: '#',
-      topBarText: 'توصيل لجميع الولايات | الدفع عند الاستلام ',
-      searchPlaceholder: 'ابحث عن ملابس، أحذية، إكسسوارات...',
-      footerCopyright: '© 2025 NOVA STORE - جميع الحقوق محفوظة | صُنع بحب لأطفال الجزائر',
-      girlsCard: { image: '...', title: 'ملابس البنات', subtitle: 'نعومة، ألوان، وأناقة لا تُقاوم' },
-      boysCard: { image: '...', title: 'ملابس الأولاد', subtitle: 'قوة، حركة، وراحة طول اليوم' },
-      categoryCards: { winter: {}, summer: {}, shoes: {}, accessories: {}, babies: {} }
-    };
-    const DEFAULT_THEME_DATA = { primary: '#ff6b81', primaryDark: '#e8556d', secondary: '#6c5ce7', accent: '#feca57' };
-    const DEFAULT_DELIVERY_DATA = { home: 600, agency: 400 };
+    // الأجزاء المشتركة (السلة، الطلب، المفضلة، الفوتر...) موجودة في store.js
 
-    function deepMerge(target, source) {
-      if (!source || typeof source !== 'object') return target;
-      for (const k in source) {
-        if (source[k] && typeof source[k] === 'object' && !Array.isArray(source[k])) {
-          target[k] = deepMerge(target[k] || {}, source[k]);
-        } else {
-          target[k] = source[k];
-        }
-      }
-      return target;
-    }
-
-    let adminSettings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
-    let adminTheme = JSON.parse(JSON.stringify(DEFAULT_THEME_DATA));
-    let adminDelivery = JSON.parse(JSON.stringify(DEFAULT_DELIVERY_DATA));
-    let products = [];
-    let cart = [];
-    let wishlist = [];
-
-    // ==================== تطبيع النص للبحث الذكي ====================
-    function normalizeArabic(text) {
-      if (!text) return '';
-      return text.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىي]/g, 'ي').replace(/[\u064B-\u065F]/g, '').toLowerCase().trim();
-    }
-
-    // ==================== جلب البيانات من السيرفر ====================
-    async function fetchProductsFromServer() {
-      try {
-        const response = await fetch('/api/products');
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const serverProducts = await response.json();
-        products = Array.isArray(serverProducts) ? serverProducts : [];
-      } catch (error) {
-        console.warn('⚠️ فشل تحميل المنتجات:', error);
-        products = [];
-      }
-    }
-
-    async function fetchSettingsFromServer() {
-      try {
-        const res = await fetch('/api/settings');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const serverSettings = await res.json();
-        ['girlsCard', 'boysCard', 'categoryCards'].forEach(key => {
-          if (typeof serverSettings[key] === 'string') {
-            try { serverSettings[key] = JSON.parse(serverSettings[key]); } catch(e) { delete serverSettings[key]; }
-          }
-        });
-        adminSettings = deepMerge(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), serverSettings);
-      } catch (e) { console.warn('settings fallback:', e); }
-    }
-
-    async function fetchThemeFromServer() {
-      try {
-        const res = await fetch('/api/theme');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const serverTheme = await res.json();
-        if (serverTheme && Object.keys(serverTheme).length > 0) {
-          adminTheme = deepMerge(JSON.parse(JSON.stringify(DEFAULT_THEME_DATA)), serverTheme);
-        }
-      } catch (e) { console.warn('theme fallback:', e); }
-      
-      // ✅ حساب اللون الداكن تلقائياً إذا لم يكن موجوداً
-      if (!adminTheme.primaryDark && adminTheme.primary) {
-        adminTheme.primaryDark = darkenHex(adminTheme.primary, 15);
-      }
-      document.documentElement.style.setProperty('--primary', adminTheme.primary);
-      document.documentElement.style.setProperty('--primary-dark', adminTheme.primaryDark);
-      document.documentElement.style.setProperty('--secondary', adminTheme.secondary);
-      document.documentElement.style.setProperty('--accent', adminTheme.accent);
-    }
-
-    async function fetchDeliveryFromServer() {
-      try {
-        const res = await fetch('/api/delivery/all');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const serverDelivery = await res.json();
-        adminDelivery = serverDelivery; 
-      } catch (e) { console.warn('delivery fallback:', e); }
-    }
-
-    function darkenHex(hex, percent = 15) {
-      try {
-        let h = hex.replace('#','');
-        if (h.length === 3) h = h.split('').map(c => c+c).join('');
-        const num = parseInt(h, 16);
-        const amt = Math.round(2.55 * percent);
-        const r = Math.max(0, ((num >> 16) & 0xff) - amt);
-        const g = Math.max(0, ((num >> 8) & 0xff) - amt);
-        const b = Math.max(0, (num & 0xff) - amt);
-        return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
-      } catch(e) { return hex; }
-    }
-
-    // ==================== تطبيق الإعدادات ====================
-    function applyAdminSettings() {
-      const topBar = document.querySelector('.top-bar');
-      if (topBar && adminSettings.topBarText) {
-        topBar.innerHTML = `<i class="fa-solid fa-truck-fast"></i> ${adminSettings.topBarText}`;
-      }
-
-      const logo = document.getElementById('logo');
-      if (logo) {
-        const logoUrl = (adminSettings.logo || '').trim();
-        const storeName = adminSettings.storeName || 'NOVA STORE';
-        const safeName = storeName.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        if (logoUrl) {
-          const safeUrl = logoUrl.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          logo.innerHTML = `<img src="${safeUrl}" alt="${safeName}" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;flex-shrink:0;"> ${safeName}`;
-          const logoImg = logo.querySelector('img');
-          if (logoImg) {
-            logoImg.addEventListener('error', () => {
-              logo.innerHTML = `<i class="fa-solid fa-child-reaching"></i> ${safeName}`;
-            }, { once: true });
-          }
-        } else {
-          logo.innerHTML = `<i class="fa-solid fa-child-reaching"></i> ${safeName}`;
-        }
-      }
-
-      const searchInput = document.getElementById('searchInput');
-      if (searchInput && adminSettings.searchPlaceholder) {
-        searchInput.placeholder = adminSettings.searchPlaceholder;
-      }
-      const girlsCard = document.querySelector('.gender-card.girls');
-      if (girlsCard && adminSettings.girlsCard) {
-        const img = girlsCard.querySelector('img');
-        if (img && adminSettings.girlsCard.image) img.src = adminSettings.girlsCard.image;
-        const h3 = girlsCard.querySelector('h3');
-        if (h3 && adminSettings.girlsCard.title) h3.textContent = adminSettings.girlsCard.title;
-        const sub = girlsCard.querySelector('.gender-overlay span');
-        if (sub && adminSettings.girlsCard.subtitle) sub.textContent = adminSettings.girlsCard.subtitle;
-      }
-      const boysCard = document.querySelector('.gender-card.boys');
-      if (boysCard && adminSettings.boysCard) {
-        const img = boysCard.querySelector('img');
-        if (img && adminSettings.boysCard.image) img.src = adminSettings.boysCard.image;
-        const h3 = boysCard.querySelector('h3');
-        if (h3 && adminSettings.boysCard.title) h3.textContent = adminSettings.boysCard.title;
-        const sub = boysCard.querySelector('.gender-overlay span');
-        if (sub && adminSettings.boysCard.subtitle) sub.textContent = adminSettings.boysCard.subtitle;
-      }
-      document.querySelectorAll('.category-card').forEach(card => {
-        const cat = card.dataset.category;
-        const cardData = adminSettings.categoryCards && adminSettings.categoryCards[cat];
-        if (!cardData) return;
-        const img = card.querySelector('img');
-        if (img && cardData.image) img.src = cardData.image;
-        const h3 = card.querySelector('.overlay h3');
-        if (h3 && cardData.title) h3.textContent = cardData.title;
-        const sub = card.querySelector('.overlay span');
-        if (sub && cardData.subtitle) sub.textContent = cardData.subtitle;
-      });
-      document.querySelectorAll('.footer-col p').forEach(p => {
-        const icon = p.querySelector('i');
-        if (!icon) return;
-        const cls = icon.className;
-        if (cls.includes('fa-location-dot') && adminSettings.address) {
-          p.innerHTML = `<i class="fa-solid fa-location-dot"></i> ${adminSettings.address}`;
-        } else if (cls.includes('fa-phone') && adminSettings.phone) {
-          p.innerHTML = `<i class="fa-solid fa-phone"></i> ${adminSettings.phone}`;
-        } else if (cls.includes('fa-envelope') && adminSettings.email) {
-          p.innerHTML = `<i class="fa-solid fa-envelope"></i> ${adminSettings.email}`;
-        }
-      });
-// ✅ دالة لتطبيع الروابط: تضيف https:// إذا لزم
-function normalizeUrl(url) {
-  if (!url) return '';
-  url = String(url).trim();
-  if (!url || url === '#' || url === '') return '';
-  if (/^https?:\/\//i.test(url)) return url;
-  if (url.startsWith('//')) return 'https:' + url;
-  return 'https://' + url;
-}
-
-document.querySelectorAll('.social-links a').forEach(a => {
-  const label = a.getAttribute('aria-label') || '';
-  let url = '';
-  if (label.includes('فيسبوك')) url = adminSettings.facebook;
-  else if (label.includes('إنستغرام')) url = adminSettings.instagram;
-  else if (label.includes('تيك توك')) url = adminSettings.tiktok;
-  else if (label.includes('واتساب')) url = adminSettings.whatsapp;
-
-  const finalUrl = normalizeUrl(url);
-  if (finalUrl) {
-    a.href = finalUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.style.cursor = 'pointer';
-  } else {
-    a.href = '#';
-    a.removeAttribute('target');
-    a.removeAttribute('rel');
-  }
-});
-      const footerBottom = document.querySelector('.footer-bottom');
-      if (footerBottom && adminSettings.footerCopyright) {
-        footerBottom.innerHTML = adminSettings.footerCopyright + ' <i class="fa-solid fa-heart" style="color: var(--primary);"></i>';
-      }
-    }
-
-    const wilayas = [
-      'أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة',
-      'تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة',
-      'سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة',
-      'وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة',
-      'سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تيميمون',
-      'برج باجي مختار','أولاد جلال','بني عباس','عين صالح','عين قزام','تقرت','جانت','المغير','المنيعة'
-    ];
-
-    let activeCategory = 'all';
-
-    function generateId() {
-      return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
-    }
-
-    function showToast(message, type = 'success') {
-      const existing = document.querySelector('.toast');
-      if (existing) existing.remove();
-      const toast = document.createElement('div');
-      toast.className = `toast toast-${type}`;
-      toast.innerHTML = `
-        <i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i>
-        <span>${message}</span>
-      `;
-      document.body.appendChild(toast);
-      requestAnimationFrame(() => toast.classList.add('show'));
-      setTimeout(() => {
-        toast.classList.remove('show');
-        setTimeout(() => toast.remove(), 400);
-      }, 2600);
-    }
-
-    // ==================== Wishlist ====================
-    function loadWishlist() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('babyshop_wishlist') || '[]');
-        wishlist = Array.isArray(saved) ? saved.filter(id => typeof id === 'number' || typeof id === 'string').map(id => Number(id)).filter(id => !isNaN(id)) : [];
-      } catch (e) { wishlist = []; }
-      updateWishlistBadge();
-    }
-    function saveWishlist() {
-      try { localStorage.setItem('babyshop_wishlist', JSON.stringify(wishlist)); } catch (e) {}
-      updateWishlistBadge();
-    }
-    function isWishlisted(productId) { return wishlist.includes(Number(productId)); }
-    function updateWishlistBadge() {
-      const badge = document.getElementById('wishlistCount');
-      if (!badge) return;
-      if (wishlist.length > 0) { badge.textContent = wishlist.length; badge.style.display = 'flex'; }
-      else badge.style.display = 'none';
-    }
-    function toggleWishlist(productId, btnEl) {
-      const id = Number(productId);
-      const idx = wishlist.indexOf(id);
-      const icon = btnEl ? btnEl.querySelector('i') : null;
-      if (idx >= 0) {
-        wishlist.splice(idx, 1);
-        if (btnEl) {
-          if (icon) { icon.className = 'fa-regular fa-heart'; icon.style.color = ''; }
-          btnEl.classList.remove('wishlisted');
-          btnEl.title = 'أضف للمفضلة';
-        }
-        showToast('تم الحذف من المفضلة', 'info');
-      } else {
-        wishlist.push(id);
-        if (btnEl) {
-          if (icon) { icon.className = 'fa-solid fa-heart'; icon.style.color = 'var(--primary)'; }
-          btnEl.classList.add('wishlisted');
-          btnEl.title = 'إزالة من المفضلة';
-        }
-        showToast('تمت الإضافة إلى المفضلة ❤️', 'success');
-      }
-      saveWishlist();
-    }
-
-    // ==================== Theme ====================
-    const themeToggle = document.getElementById('themeToggle');
-    const savedTheme = localStorage.getItem('babyshop_theme') || 'light';
-    document.documentElement.setAttribute('data-theme', savedTheme);
-    updateThemeIcon(savedTheme);
-    themeToggle.addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', current);
-      localStorage.setItem('babyshop_theme', current);
-      updateThemeIcon(current);
-    });
-    function updateThemeIcon(theme) {
-      themeToggle.innerHTML = theme === 'dark' ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
-    }
-
-    // ==================== Admin Gate ====================
-    const logo = document.getElementById('logo');
-    let logoClickCount = 0, logoFirstClickTime = 0;
-    logo.addEventListener('click', (e) => {
-      e.preventDefault();
-      const now = Date.now();
-      if (now - logoFirstClickTime > 1500) { logoClickCount = 0; logoFirstClickTime = now; }
-      logoClickCount++;
-      logo.style.transform = 'scale(0.92)';
-      setTimeout(() => logo.style.transform = 'scale(1)', 100);
-      if (logoClickCount >= 5) { logoClickCount = 0; openAdminGate(); }
-    });
-
-    const adminGate = document.getElementById('adminGate');
-    const gateTitle = document.getElementById('gateTitle');
-    const gateDesc = document.getElementById('gateDesc');
-    const gatePassword = document.getElementById('gatePassword');
-    const gateError = document.getElementById('gateError');
-    const GATE_PASS_KEY = 'babyshop_gate_pass';
-
-    function openAdminGate() {
-      adminGate.classList.add('show');
-      gateError.textContent = '';
-      gatePassword.value = '';
-      if (!localStorage.getItem(GATE_PASS_KEY)) {
-        gateTitle.textContent = 'تعيين كلمة المرور';
-        gateDesc.textContent = 'أدخل كلمة مرور جديدة (4 أحرف على الأقل)';
-      } else {
-        gateTitle.textContent = 'بوابة الأدمن';
-        gateDesc.textContent = 'أدخل كلمة المرور';
-      }
-      setTimeout(() => gatePassword.focus(), 200);
-    }
-    function closeAdminGate() { adminGate.classList.remove('show'); }
-    document.getElementById('gateCancel').addEventListener('click', closeAdminGate);
-    adminGate.addEventListener('click', (e) => { if (e.target === adminGate) closeAdminGate(); });
-    document.getElementById('gateConfirm').addEventListener('click', handleGateConfirm);
-    gatePassword.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleGateConfirm(); });
-    function handleGateConfirm() {
-      const value = gatePassword.value.trim();
-      const stored = localStorage.getItem(GATE_PASS_KEY);
-      if (!stored) {
-        if (value.length < 4) { gateError.textContent = 'كلمة المرور قصيرة جداً (4 أحرف على الأقل).'; return; }
-        localStorage.setItem(GATE_PASS_KEY, value);
-        gateError.textContent = '';
-        gatePassword.value = '';
-        gateTitle.textContent = 'تم التعيين بنجاح ✓';
-        gateDesc.textContent = 'اضغط 5 مرات على اللوجو مرة أخرى، ثم أدخل كلمة المرور.';
-        setTimeout(closeAdminGate, 2200);
-        return;
-      }
-      if (value === stored) { closeAdminGate(); window.location.href = 'admin.html'; }
-      else { gateError.textContent = 'كلمة المرور غير صحيحة.'; gatePassword.value = ''; gatePassword.focus(); }
-    }
-
-    // ==================== Slider ====================
-    let currentSlide = 0, sliderInterval = null, totalSlides = 0;
+    // ==================== السلايدر ====================
+    let currentSlide = 0, sliderTimer = null, totalSlides = 0;
     function initSlider() {
-      const container = document.getElementById('slidesContainer');
-      const dotsContainer = document.getElementById('sliderDots');
-      const featured = products.slice(0, Math.min(products.length, 5));
+      const featured = products.slice(0, 5);
       totalSlides = featured.length;
-      if (totalSlides === 0) { container.innerHTML = ''; dotsContainer.innerHTML = ''; return; }
-      
-      container.innerHTML = featured.map((p, i) => {
-        const imgSrc = (p.colors && p.colors[0]) ? (p.colors[0].images ? p.colors[0].images[0] : p.colors[0].image) : '';
-        return `
+      document.querySelector('.product-slider').style.display = totalSlides ? '' : 'none';
+      if (!totalSlides) return;
+      const container = byId('slidesContainer');
+      container.innerHTML = featured.map((p, i) => `
         <div class="slide ${i === 0 ? 'active' : ''}">
-          <img src="${imgSrc || ''}" alt="${p.name}">
+          ${mediaHtml(coverOf(p.colors[0]), p.name, { width: 1400 })}
           <div class="slide-content">
-            <span class="slide-category">${p.categoryLabel} • جديد</span>
-            <h2>${p.name}</h2>
-            <div class="slide-price">
-              ${p.price.toLocaleString()} د.ج
-              ${p.oldPrice ? `<span class="old">${p.oldPrice.toLocaleString()} د.ج</span>` : ''}
-            </div>
+            <span class="slide-category">${esc(p.categoryLabel)}</span>
+            <h2>${esc(p.name)}</h2>
+            <div class="slide-price">${money(p.price)}${p.oldPrice > p.price ? `<span class="old">${money(p.oldPrice)}</span>` : ''}</div>
             <a href="product.html?id=${p.id}" class="slide-btn">تسوق الآن <i class="fa-solid fa-arrow-left"></i></a>
           </div>
-        </div>
-      `}).join('');
-      
-      dotsContainer.innerHTML = featured.map((_, i) =>
-        `<button class="dot ${i === 0 ? 'active' : ''}" data-slide="${i}"></button>`
-      ).join('');
-      dotsContainer.querySelectorAll('.dot').forEach(dot => {
-        dot.addEventListener('click', () => { goToSlide(parseInt(dot.dataset.slide)); restartSlider(); });
-      });
-      startSlider();
+        </div>`).join('');
+      byId('sliderDots').innerHTML = totalSlides > 1 ? featured.map((_, i) =>
+        `<button class="dot ${i === 0 ? 'active' : ''}" aria-label="المنتج ${i + 1}" onclick="goToSlide(${i}); startSlider();"></button>`).join('') : '';
       container.addEventListener('mouseenter', stopSlider);
       container.addEventListener('mouseleave', startSlider);
+      startSlider();
     }
     function goToSlide(index) {
-      const slides = document.querySelectorAll('.slide');
-      const dots = document.querySelectorAll('.dot');
-      if (slides[currentSlide]) slides[currentSlide].classList.remove('active');
-      if (dots[currentSlide]) dots[currentSlide].classList.remove('active');
       currentSlide = index;
-      if (slides[currentSlide]) slides[currentSlide].classList.add('active');
-      if (dots[currentSlide]) dots[currentSlide].classList.add('active');
+      document.querySelectorAll('.slide').forEach((s, i) => s.classList.toggle('active', i === index));
+      document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === index));
     }
+    function stopSlider() { clearInterval(sliderTimer); }
     function startSlider() {
       stopSlider();
-      if (totalSlides <= 1) return;
-      sliderInterval = setInterval(() => goToSlide((currentSlide + 1) % totalSlides), 4000);
+      if (totalSlides > 1) sliderTimer = setInterval(() => goToSlide((currentSlide + 1) % totalSlides), 4000);
     }
-    function stopSlider() { if (sliderInterval) clearInterval(sliderInterval); sliderInterval = null; }
-    function restartSlider() { stopSlider(); startSlider(); }
 
-    // ==================== Products ====================
-    const productsGrid = document.getElementById('productsGrid');
-    function renderProductCard(product) {
-      const firstColor = product.colors[0] || { image: '', images: [] };
-      const imgSrc = firstColor.images && firstColor.images.length > 0 ? firstColor.images[0] : (firstColor.image || '');
-      
-      const fav = isWishlisted(product.id);
-      const heartClass = fav ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
-      const heartColor = fav ? 'color:var(--primary);' : '';
-      const heartTitle = fav ? 'إزالة من المفضلة' : 'أضف للمفضلة';
-      const heartBtnClass = fav ? 'wishlisted' : '';
-      
-      return `
-        <div class="product-card" data-id="${product.id}">
-          ${product.badge ? `<span class="product-badge ${product.badgeType === 'sale' ? 'sale' : ''}">${product.badge}</span>` : ''}
-          <div class="product-image" onclick="viewProduct(${product.id})">
-            <img src="${imgSrc}" alt="${product.name}" loading="lazy" id="img-${product.id}" onerror="this.style.opacity=0.3">
-            <div class="product-actions">
-              <button title="أضف إلى السلة" onclick="event.stopPropagation(); addToCart(${product.id})"><i class="fa-solid fa-cart-plus"></i></button>
-              <button title="عرض المنتج" onclick="event.stopPropagation(); viewProduct(${product.id})"><i class="fa-regular fa-eye"></i></button>
-              <button class="${heartBtnClass}" title="${heartTitle}" onclick="event.stopPropagation(); toggleWishlist(${product.id}, this)"><i class="${heartClass}" style="${heartColor}"></i></button>
-            </div>
-          </div>
-          <div class="product-info" onclick="viewProduct(${product.id})">
-            <span class="category-label">${product.categoryLabel}</span>
-            <h3>${product.name}</h3>
-            <div class="price">
-              <span class="current">${product.price.toLocaleString()} د.ج</span>
-              ${product.oldPrice ? `<span class="old">${product.oldPrice.toLocaleString()} د.ج</span>` : ''}
-            </div>
-            <div class="color-swatches" id="swatches-${product.id}">
-              ${product.colors.map((c, i) => `
-                <span class="swatch ${i === 0 ? 'active' : ''}" style="background:${c.hex};" title="${c.name}" data-color-index="${i}" onclick="event.stopPropagation(); changeColor(${product.id}, ${i})"></span>
-              `).join('')}
-            </div>
-            <div class="age-tags" id="ages-${product.id}">
-              ${product.ages.map((a, i) => `
-                <span class="age-tag ${i === 0 ? 'active' : ''}" onclick="event.stopPropagation(); selectAge(this)">${a}</span>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
+    // ==================== عرض المنتجات: فئة أو بحث أو مفضلة ====================
+    let view = { type: 'category', value: 'all' };
+    function setView(type, value, scroll = true) {
+      view = { type, value };
+      if (type !== 'search') byId('searchInput').value = '';
+      renderGrid();
+      if (scroll) byId('productsSection').scrollIntoView({ behavior: 'smooth' });
     }
-    function renderProducts(filter = 'all') {
-      let filtered = products;
-      if (filter === 'girls') filtered = products.filter(p => p.gender === 'girls' || p.gender === 'both');
-      else if (filter === 'boys') filtered = products.filter(p => p.gender === 'boys' || p.gender === 'both');
-      else if (filter !== 'all') filtered = products.filter(p => p.category === filter);
-      
-      if (filtered.length === 0) {
-        productsGrid.innerHTML = `<p style="text-align:center; grid-column:1/-1; padding:40px; color:var(--text-gray);">لا توجد منتجات في هذا التصنيف حالياً.</p>`;
-        return;
-      }
-      productsGrid.innerHTML = filtered.map(renderProductCard).join('');
-    }
-    function changeColor(productId, colorIndex) {
-      const product = products.find(p => p.id === productId);
-      if (!product) return;
-      const imgEl = document.getElementById(`img-${productId}`);
-      if (imgEl) {
-        const c = product.colors[colorIndex];
-        const newSrc = c.images && c.images.length > 0 ? c.images[0] : (c.image || '');
-        imgEl.style.opacity = '0.5';
-        setTimeout(() => { imgEl.src = newSrc; imgEl.style.opacity = '1'; }, 150);
-      }
-      const swatchesContainer = document.getElementById(`swatches-${productId}`);
-      if (swatchesContainer) {
-        swatchesContainer.querySelectorAll('.swatch').forEach((s, i) => s.classList.toggle('active', i === colorIndex));
-      }
-    }
-    function selectAge(el) {
-      el.parentElement.querySelectorAll('.age-tag').forEach(t => t.classList.remove('active'));
-      el.classList.add('active');
-    }
-    function viewProduct(productId) { window.location.href = `product.html?id=${productId}`; }
-    function filterProducts(category) {
-      activeCategory = category;
-      document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.category === category));
-      renderProducts(category);
-    }
-    document.querySelectorAll('.cat-btn').forEach(btn => btn.addEventListener('click', () => filterProducts(btn.dataset.category)));
-    document.querySelectorAll('.category-card').forEach(card => {
-      card.addEventListener('click', () => {
-        filterProducts(card.dataset.category);
-        document.getElementById('productsSection').scrollIntoView({ behavior: 'smooth' });
-      });
-    });
-    document.querySelectorAll('.gender-card').forEach(card => {
-      card.addEventListener('click', () => {
-        filterProducts(card.dataset.gender);
-        document.getElementById('productsSection').scrollIntoView({ behavior: 'smooth' });
-      });
-    });
+    function renderGrid() {
+      document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.toggle('active', view.type === 'category' && btn.dataset.category === view.value));
+      const grid = byId('productsGrid');
+      if (!productsLoaded) { grid.innerHTML = loadErrorHtml(); return; }
 
-    // ==================== Search (ذكي مع تسامح الهمزات) ====================
-    const searchInput = document.getElementById('searchInput');
-    const searchBtn = document.getElementById('searchBtn');
-    
+      let list, title = 'منتجاتنا المميزة', subtitle = 'اختر المنتج، لونه، ومقاسه المناسب', empty = 'لا توجد منتجات في هذا التصنيف حالياً.';
+      if (view.type === 'search') {
+        const words = normalizeArabic(view.value).split(' ').filter(Boolean);
+        list = products.filter(p => {
+          const text = normalizeArabic(`${p.name} ${p.categoryLabel} ${p.colors.map(c => c.name).join(' ')}`);
+          return words.every(w => text.includes(w));
+        });
+        title = 'نتائج البحث';
+        subtitle = `${list.length} نتيجة عن "${view.value}"`;
+        empty = `لا توجد نتائج مطابقة لبحثك عن "${view.value}".`;
+      } else if (view.type === 'favorites') {
+        list = products.filter(p => isWishlisted(p.id));
+        title = 'مفضلتي';
+        subtitle = 'المنتجات التي أعجبتك';
+        empty = 'لا توجد منتجات في المفضلة بعد — اضغط على القلب ❤ في أي منتج.';
+      } else {
+        list = products.filter(p => matchesFilter(p, view.value));
+      }
+      byId('productsTitle').textContent = title;
+      byId('productsSubtitle').textContent = subtitle;
+      const showAll = view.type === 'category' && view.value === 'all' ? '' : `<button class="note-btn" onclick="setView('category', 'all')">عرض كل المنتجات</button>`;
+      grid.innerHTML = list.length ? list.map(renderProductCard).join('')
+        : `<div class="page-note"><i class="fa-solid fa-box-open"></i><p>${esc(empty)}</p>${showAll}</div>`;
+    }
+    window.onProductsRefreshed = renderGrid;
+    window.onWishlistChange = () => { if (view.type === 'favorites') renderGrid(); };
+    window.onHomeClick = () => { setView('category', 'all', false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+    document.querySelectorAll('.cat-btn').forEach(btn => btn.addEventListener('click', () => setView('category', btn.dataset.category)));
+    document.querySelectorAll('.category-card').forEach(card => card.addEventListener('click', () => setView('category', card.dataset.category)));
+    document.querySelectorAll('.gender-card').forEach(card => card.addEventListener('click', () => setView('category', card.dataset.gender)));
+    byId('wishlistToggle').addEventListener('click', (e) => { e.preventDefault(); setView('favorites'); });
+
     function performSearch() {
-      const query = searchInput.value.trim();
-      if (!query) { renderProducts(activeCategory); return; }
-      
-      const normQuery = normalizeArabic(query);
-      const filtered = products.filter(p => {
-        const normName = normalizeArabic(p.name);
-        const normCat = normalizeArabic(p.categoryLabel);
-        return normName.includes(normQuery) || normCat.includes(normQuery);
-      });
-      
-      if (filtered.length === 0) {
-        productsGrid.innerHTML = `<p style="text-align:center; grid-column:1/-1; padding:40px; color:var(--text-gray);">لا توجد نتائج مطابقة لبحثك عن "${query}".</p>`;
-        return;
+      const query = byId('searchInput').value.trim();
+      if (query) setView('search', query); else setView('category', 'all', false);
+    }
+    byId('searchBtn').addEventListener('click', performSearch);
+    byId('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') performSearch(); });
+
+    // ==================== البطاقات التي يعدّلها الأدمن ====================
+    function applyCard(card, data) {
+      if (!card || !data) return;
+      if (data.image) {
+        const old = card.querySelector('img, video');
+        old.insertAdjacentHTML('beforebegin', mediaHtml(data.image, data.title || old.alt || '', { width: 900 }));
+        old.remove();
+        const video = card.querySelector('video');
+        if (video) { video.loop = true; video.play().catch(() => {}); }
       }
-      productsGrid.innerHTML = filtered.map(renderProductCard).join('');
-      document.getElementById('productsSection').scrollIntoView({ behavior: 'smooth' });
-    }
-    searchBtn.addEventListener('click', performSearch);
-    searchInput.addEventListener('keyup', (e) => { if (e.key === 'Enter') performSearch(); });
-
-    // ==================== Cart ====================
-    const cartBody = document.getElementById('cartBody');
-    const cartFooter = document.getElementById('cartFooter');
-    const cartSidebar = document.getElementById('cartSidebar');
-    const cartOverlay = document.getElementById('cartOverlay');
-    const cartHeaderCount = document.getElementById('cartHeaderCount');
-    const cartSubtotalEl = document.getElementById('cartSubtotal');
-    const cartCountEl = document.getElementById('cartCount');
-
-    function loadCart() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('babyshop_cart') || '[]');
-        cart = saved.filter(item => {
-          if (!item || typeof item !== 'object') return false;
-          if (!item.itemId || !item.productId) return false;
-          if (item.colorIndex === undefined || !item.age || !item.qty || !item.price) return false;
-          const product = products.find(p => p.id === item.productId);
-          if (!product) return false;
-          if (item.colorIndex < 0 || item.colorIndex >= product.colors.length) return false;
-          return true;
-        });
-      } catch (e) { cart = []; }
-    }
-    function saveCart() { localStorage.setItem('babyshop_cart', JSON.stringify(cart)); updateCartBadge(); }
-    function updateCartBadge() {
-      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
-      cartCountEl.textContent = totalQty;
-      cartHeaderCount.textContent = `(${totalQty})`;
-    }
-    function getCartSubtotal() { return cart.reduce((sum, item) => sum + (item.price * item.qty), 0); }
-
-    function addToCart(productId) {
-      const card = document.querySelector(`.product-card[data-id="${productId}"]`);
-      let colorIndex = 0, age = null;
-      if (card) {
-        const activeSwatch = card.querySelector('.swatch.active');
-        if (activeSwatch && activeSwatch.dataset.colorIndex !== undefined) colorIndex = parseInt(activeSwatch.dataset.colorIndex);
-        const activeAge = card.querySelector('.age-tag.active');
-        if (activeAge) age = activeAge.textContent;
-      }
-      const product = products.find(p => p.id === productId);
-      if (!product) return;
-      if (!age) age = product.ages[0];
-      
-      const existing = cart.find(item => item.productId === productId && item.colorIndex === colorIndex && item.age === age);
-      if (existing) existing.qty += 1;
-      else cart.push({ itemId: generateId(), productId, colorIndex, age, qty: 1, price: product.price });
-      
-      saveCart();
-      renderCart();
-      showToast('تمت إضافة المنتج إلى السلة ✓');
-      openCart();
+      if (data.title) card.querySelector('h3').textContent = data.title;
+      if (data.subtitle) card.querySelector('h3 + span').textContent = data.subtitle;
     }
 
-    function renderCart() {
-      updateCartBadge();
-      if (cart.length === 0) {
-        cartBody.innerHTML = `<div class="cart-empty"><i class="fa-solid fa-basket-shopping"></i><h4>سلتك فارغة</h4><p>لم تقم بإضافة أي منتج بعد. تصفح متجرنا واختر ما يناسب طفلك.</p></div>`;
-        cartFooter.style.display = 'none';
-        return;
-      }
-      cartFooter.style.display = 'block';
-      cartBody.innerHTML = cart.map(item => {
-        const product = products.find(p => p.id === item.productId);
-        if (!product) return '';
-        const color = product.colors[item.colorIndex] || product.colors[0];
-        const imgSrc = color.images && color.images.length > 0 ? color.images[0] : (color.image || '');
-        return `
-          <div class="cart-item" data-item-id="${item.itemId}" onclick="openEditModal('${item.itemId}')">
-            <img src="${imgSrc}" alt="${product.name}">
-            <div class="cart-item-info">
-              <h4>${product.name}</h4>
-              <div class="cart-item-variants">
-                <span class="variant-tag">🎨 ${color.name}</span>
-                <span class="variant-tag">👶 ${item.age}</span>
-              </div>
-              <div class="cart-item-price">${(item.price * item.qty).toLocaleString()} د.ج</div>
-              <div class="cart-item-actions">
-                <div class="qty-control" onclick="event.stopPropagation();">
-                  <button onclick="event.stopPropagation(); updateQty('${item.itemId}', -1)">−</button>
-                  <span>${item.qty}</span>
-                  <button onclick="event.stopPropagation(); updateQty('${item.itemId}', 1)">+</button>
-                </div>
-                <button class="item-action-btn edit-item-btn" title="تعديل" onclick="event.stopPropagation(); openEditModal('${item.itemId}')"><i class="fa-solid fa-pen"></i></button>
-                <button class="item-action-btn delete-item-btn" title="حذف" onclick="event.stopPropagation(); removeFromCart('${item.itemId}')"><i class="fa-solid fa-trash"></i></button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-      cartSubtotalEl.textContent = getCartSubtotal().toLocaleString() + ' د.ج';
-    }
-    function updateQty(itemId, delta) {
-      const item = cart.find(i => i.itemId === itemId);
-      if (!item) return;
-      item.qty = Math.max(1, item.qty + delta);
-      saveCart();
-      renderCart();
-    }
-    function removeFromCart(itemId) {
-      cart = cart.filter(i => i.itemId !== itemId);
-      saveCart();
-      renderCart();
-      showToast('تم حذف المنتج من السلة', 'info');
-    }
-    function clearCart() {
-      if (cart.length === 0) return;
-      if (confirm('هل أنت متأكد من تفريغ السلة بالكامل؟')) {
-        cart = [];
-        saveCart();
-        renderCart();
-        showToast('تم تفريغ السلة', 'info');
-      }
-    }
-    function openCart() {
-      cartSidebar.classList.add('open');
-      cartOverlay.classList.add('show');
-      document.body.style.overflow = 'hidden';
-    }
-    function closeCart() {
-      cartSidebar.classList.remove('open');
-      cartOverlay.classList.remove('show');
-      document.body.style.overflow = '';
-    }
-    document.getElementById('cartToggle').addEventListener('click', (e) => { e.preventDefault(); openCart(); });
-    document.getElementById('cartClose').addEventListener('click', closeCart);
-    cartOverlay.addEventListener('click', closeCart);
-    document.getElementById('cartClear').addEventListener('click', clearCart);
-    document.getElementById('cartCheckout').addEventListener('click', () => {
-      if (cart.length === 0) { showToast('السلة فارغة', 'error'); return; }
-      closeCart();
-      openCheckout();
-    });
-    document.getElementById('wishlistToggle').addEventListener('click', (e) => {
-      e.preventDefault();
-      if (wishlist.length === 0) showToast('لا توجد منتجات في المفضلة بعد', 'info');
-      else showToast(`لديك ${wishlist.length} منتج في المفضلة ❤️`, 'info');
-    });
-
-    // ==================== Edit Modal ====================
-    let editingItemId = null, editColorIndex = 0, editAge = null;
-    function openEditModal(itemId) {
-      const item = cart.find(i => i.itemId === itemId);
-      if (!item) return;
-      editingItemId = itemId;
-      editColorIndex = item.colorIndex;
-      editAge = item.age;
-      const product = products.find(p => p.id === item.productId);
-      if (!product) return;
-      
-      const color = product.colors[editColorIndex] || product.colors[0];
-      const imgSrc = color.images && color.images.length > 0 ? color.images[0] : (color.image || '');
-      
-      document.getElementById('editModalImage').src = imgSrc;
-      document.getElementById('editModalTitle').textContent = product.name;
-      document.getElementById('editModalPrice').textContent = product.price.toLocaleString() + ' د.ج';
-      
-      document.getElementById('editModalColors').innerHTML = product.colors.map((c, i) => `
-        <span class="swatch ${i === editColorIndex ? 'active' : ''}" style="background:${c.hex};" title="${c.name}" onclick="changeEditColor(${i})"></span>
-      `).join('');
-      
-      document.getElementById('editModalAges').innerHTML = product.ages.map(a => `
-        <span class="age-tag ${a === editAge ? 'active' : ''}" onclick="changeEditAge(this, '${a}')">${a}</span>
-      `).join('');
-      
-      document.getElementById('editModal').classList.add('show');
-    }
-    function changeEditColor(i) {
-      editColorIndex = i;
-      const item = cart.find(it => it.itemId === editingItemId);
-      if (!item) return;
-      const product = products.find(p => p.id === item.productId);
-      const color = product.colors[i];
-      const imgSrc = color.images && color.images.length > 0 ? color.images[0] : (color.image || '');
-      const imgEl = document.getElementById('editModalImage');
-      imgEl.style.opacity = '0.5';
-      setTimeout(() => { imgEl.src = imgSrc; imgEl.style.opacity = '1'; }, 150);
-      document.querySelectorAll('#editModalColors .swatch').forEach((s, idx) => s.classList.toggle('active', idx === i));
-    }
-    function changeEditAge(el, age) {
-      editAge = age;
-      document.querySelectorAll('#editModalAges .age-tag').forEach(t => t.classList.remove('active'));
-      el.classList.add('active');
-    }
-    function saveEdit() {
-      const item = cart.find(i => i.itemId === editingItemId);
-      if (!item) return;
-      const duplicate = cart.find(i => i.itemId !== editingItemId && i.productId === item.productId && i.colorIndex === editColorIndex && i.age === editAge);
-      if (duplicate) { duplicate.qty += item.qty; cart = cart.filter(i => i.itemId !== editingItemId); }
-      else { item.colorIndex = editColorIndex; item.age = editAge; }
-      saveCart();
-      renderCart();
-      closeEditModal();
-      showToast('تم حفظ التعديلات ✓');
-    }
-    function closeEditModal() {
-      document.getElementById('editModal').classList.remove('show');
-      editingItemId = null;
-    }
-
-    // ==================== Checkout ====================
-    let currentDeliveryCost = 0;
-
-    function openCheckout() {
-      if (cart.length === 0) { showToast('السلة فارغة', 'error'); return; }
-      document.getElementById('checkoutModal').classList.add('show');
-      document.body.style.overflow = 'hidden';
-      updateDeliveryCost();
-    }
-    function closeCheckout() {
-      document.getElementById('checkoutModal').classList.remove('show');
-      document.body.style.overflow = '';
-    }
-
-    // ✅ تحديث ذكي لأسعار التوصيل وإخفاء الخيارات غير المتاحة
-    async function updateDeliveryCost() {
-      const wilaya = document.getElementById('checkoutWilaya')?.value;
-      const homeLabel = document.getElementById('delivery-home-label');
-      const agencyLabel = document.getElementById('delivery-agency-label');
-      const homeRadio = document.querySelector('input[name="delivery"][data-type="home"]');
-      const agencyRadio = document.querySelector('input[name="delivery"][data-type="agency"]');
-      const homePriceSpan = document.getElementById('home-price-label');
-      const agencyPriceSpan = document.getElementById('agency-price-label');
-
-      // القيم الافتراضية
-      let homePrice = 0;
-      let agencyPrice = 0;
-
-      // جلب أسعار الولاية من السيرفر
-      if (wilaya) {
-        try {
-          const res = await fetch(`/api/delivery/wilaya/${encodeURIComponent(wilaya)}`);
-          if (res.ok) {
-            const prices = await res.json();
-            homePrice = Number(prices.home) || 0;
-            agencyPrice = Number(prices.agency) || 0;
-          }
-        } catch (e) { console.warn('Failed to fetch delivery:', e); }
-      }
-
-      // إخفاء / إظهار خيار المنزل
-      if (homePrice > 0) {
-        homeLabel.style.display = 'block';
-        homeRadio.value = homePrice;
-        homeRadio.disabled = false;
-        if (homePriceSpan) homePriceSpan.textContent = homePrice.toLocaleString() + ' د.ج';
-      } else {
-        homeLabel.style.display = 'none';
-        homeRadio.checked = false;
-        homeRadio.disabled = true;
-      }
-
-      // إخفاء / إظهار خيار الوكالة
-      if (agencyPrice > 0) {
-        agencyLabel.style.display = 'block';
-        agencyRadio.value = agencyPrice;
-        agencyRadio.disabled = false;
-        if (agencyPriceSpan) agencyPriceSpan.textContent = agencyPrice.toLocaleString() + ' د.ج';
-      } else {
-        agencyLabel.style.display = 'none';
-        agencyRadio.checked = false;
-        agencyRadio.disabled = true;
-      }
-
-      // ضبط الخيار المحدد
-      let selectedRadio = document.querySelector('input[name="delivery"]:checked');
-      if (!selectedRadio || selectedRadio.disabled) {
-        if (homePrice > 0) {
-          homeRadio.checked = true;
-          currentDeliveryCost = homePrice;
-        } else if (agencyPrice > 0) {
-          agencyRadio.checked = true;
-          currentDeliveryCost = agencyPrice;
-        } else {
-          currentDeliveryCost = 0;
-        }
-      } else {
-        currentDeliveryCost = Number(selectedRadio.value);
-      }
-
-      // تعطيل زر التأكيد إذا لم تكن هناك خيارات توصيل
-      const btnConfirm = document.getElementById('btnConfirmOrder');
-      if (btnConfirm) {
-        if (currentDeliveryCost === 0 && wilaya) {
-          btnConfirm.disabled = true;
-          btnConfirm.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> التوصيل غير متاح لهذه الولاية';
-        } else {
-          btnConfirm.disabled = false;
-          btnConfirm.innerHTML = '<i class="fa-solid fa-check-circle"></i> تأكيد الطلب';
-        }
-      }
-
-      updateCheckoutSummary();
-    }
-
-    function updateCheckoutSummary() {
-      const subtotal = getCartSubtotal();
-      const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
-      document.getElementById('summaryItemsCount').textContent = totalQty;
-      document.getElementById('summarySubtotal').textContent = subtotal.toLocaleString() + ' د.ج';
-      document.getElementById('summaryDelivery').textContent = currentDeliveryCost.toLocaleString() + ' د.ج';
-      document.getElementById('summaryTotal').textContent = (subtotal + currentDeliveryCost).toLocaleString() + ' د.ج';
-    }
-
-    async function submitOrder() {
-      const form = document.getElementById('checkoutForm');
-      if (!form.checkValidity()) { form.reportValidity(); return; }
-      
-      const firstName = document.getElementById('checkoutFirstName').value.trim();
-      const lastName = document.getElementById('checkoutLastName').value.trim();
-      const wilaya = document.getElementById('checkoutWilaya').value;
-      const municipality = document.getElementById('checkoutMunicipality').value.trim();
-      const phone1 = document.getElementById('checkoutPhone1').value.trim();
-      const phone2 = document.getElementById('checkoutPhone2').value.trim();
-      const address = document.getElementById('checkoutAddress').value.trim();
-      
-      if (cart.length === 0) { showToast('السلة فارغة', 'error'); return; }
-      if (currentDeliveryCost === 0) { showToast('يرجى اختيار طريقة توصيل متاحة', 'error'); return; }
-
-      const btn = document.getElementById('btnConfirmOrder');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جارٍ التأكيد...';
-
-      const selDelivery = document.querySelector('input[name="delivery"]:checked');
-      const deliveryMethod = selDelivery?.dataset.type || 'home';
-
-      const orderPayload = {
-        firstName, lastName, phone1,
-        phone2: phone2 || null,
-        wilaya, municipality, address,
-        deliveryMethod,
-        deliveryCost: currentDeliveryCost,
-        items: cart.map(it => ({
-          productId: it.productId,
-          colorIndex: it.colorIndex,
-          age: it.age,
-          qty: it.qty,
-          price: it.price
-        }))
-      };
-
-      let orderId = null, savedToServer = false;
-      try {
-        const res = await fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(orderPayload)
-        });
-        if (res.ok) {
-          const result = await res.json();
-          orderId = result.orderId || ('ORD-' + Date.now());
-          savedToServer = true;
-        }
-        // نفد منتج من السلة: لا نؤكد الطلب، ونحدّث المنتجات والسلة
-        if (res.status === 409) {
-          const problem = await res.json().catch(() => ({}));
-          await fetchProductsFromServer();
-          loadCart(); saveCart(); renderCart();
-          renderProducts();
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> تأكيد الطلب';
-          closeCheckout();
-          showToast(problem.error || 'عذراً، أحد المنتجات لم يعد متوفراً', 'error');
-          return;
-        }
-      } catch (err) {
-        console.warn('⚠️ تعذّر الاتصال:', err);
-      }
-
-      if (!savedToServer) {
-        orderId = 'LOCAL-' + Date.now();
-        try {
-          const localOrders = JSON.parse(localStorage.getItem('babyshop_orders') || '[]');
-          localOrders.push({ ...orderPayload, orderId, subtotal: getCartSubtotal(), total: getCartSubtotal() + currentDeliveryCost, createdAt: new Date().toISOString() });
-          localStorage.setItem('babyshop_orders', JSON.stringify(localOrders));
-        } catch (e) {}
-      }
-
-      cart = [];
-      saveCart();
-      renderCart();
-      form.reset();
-      
-      // إعادة ضبط خيارات التوصيل
-      const homeLabel = document.getElementById('delivery-home-label');
-      const agencyLabel = document.getElementById('delivery-agency-label');
-      if(homeLabel) homeLabel.style.display = 'block';
-      if(agencyLabel) agencyLabel.style.display = 'block';
-      const btnConfirm = document.getElementById('btnConfirmOrder');
-      btnConfirm.disabled = false;
-      btnConfirm.innerHTML = '<i class="fa-solid fa-check-circle"></i> تأكيد الطلب';
-
-      closeCheckout();
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> تأكيد الطلب';
-      
-      const msg = savedToServer
-        ? `تم تأكيد طلبك بنجاح! رقم الطلب: ${orderId}`
-        : `تم استلام طلبك محلياً (${orderId}). سيتم رفعه عند استعادة الاتصال.`;
-      showToast(msg, savedToServer ? 'success' : 'info');
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (document.getElementById('editModal').classList.contains('show')) closeEditModal();
-        else if (document.getElementById('checkoutModal').classList.contains('show')) closeCheckout();
-        else if (cartSidebar.classList.contains('open')) closeCart();
-        else if (adminGate.classList.contains('show')) closeAdminGate();
-      }
-    });
-
-    // ============================================================
-    // ✅ Scroll Handler (Anti-Jitter) — موحَّد + rAF + Hysteresis
-    // ============================================================
-    const backToTop = document.getElementById('backToTop');
-    const header = document.getElementById('header');
-    let isTicking = false;
-    let isCompact = false; // حالة الوضع المدمج
-
-    function handleScrollUI() {
-      if (!isTicking) {
-        window.requestAnimationFrame(() => {
-          const y = window.scrollY;
-
-          // زر العودة للأعلى
-          backToTop.classList.toggle('show', y > 400);
-
-          // ظل الهيدر
-          header.classList.toggle('scrolled', y > 50);
-
-          // ✅ عتبات مزدوجة (Hysteresis): التفعيل عند 150px، الإلغاء عند 70px
-          if (!isCompact && y > 150) {
-            isCompact = true;
-            header.classList.add('compact');
-          } else if (isCompact && y < 70) {
-            isCompact = false;
-            header.classList.remove('compact');
-          }
-
-          isTicking = false;
-        });
-        isTicking = true;
-      }
-    }
-    window.addEventListener('scroll', handleScrollUI, { passive: true });
-    handleScrollUI();
-
-    backToTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
-
-    // ============================================================
-    // Init
-    // ============================================================
-    document.addEventListener('DOMContentLoaded', async () => {
-      const wilayaSelect = document.getElementById('checkoutWilaya');
-      wilayas.forEach(w => {
-        const opt = document.createElement('option');
-        opt.value = w;
-        opt.textContent = w;
-        wilayaSelect.appendChild(opt);
-      });
-      wilayaSelect.addEventListener('change', updateDeliveryCost);
-
-      await Promise.all([
-        fetchProductsFromServer(),
-        fetchSettingsFromServer(),
-        fetchThemeFromServer(),
-        fetchDeliveryFromServer()
-      ]);
-
-      applyAdminSettings();
-      
-      loadWishlist();
-      loadCart();
-
-      renderProducts(activeCategory);
+    (async function init() {
+      await loadStore();
+      document.title = `${settings.storeName} | ملابس وأحذية أطفال`;
+      applyCard(document.querySelector('.gender-card.girls'), settings.girlsCard);
+      applyCard(document.querySelector('.gender-card.boys'), settings.boysCard);
+      document.querySelectorAll('.category-card').forEach(card => applyCard(card, settings.categoryCards[card.dataset.category]));
       initSlider();
-      renderCart();
-      updateCartBadge();
-    });
+
+      // روابط قادمة من صفحة المنتج
+      const params = new URLSearchParams(location.search);
+      const search = (params.get('search') || '').trim();
+      if (search) { byId('searchInput').value = search; setView('search', search); }
+      else if (params.has('fav')) setView('favorites');
+      else if (params.get('category')) setView('category', params.get('category'));
+      else {
+        renderGrid();
+        if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      }
+    })();
   </script>
 </body>
 </html>

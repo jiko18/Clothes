@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
+  <meta name="robots" content="noindex">
   <title>NOVA STORE | لوحة التحكم</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
@@ -208,7 +210,7 @@
     .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary)}
     .tab-btn:hover{color:var(--primary)}
     .img-upload-group{display:flex;gap:8px;align-items:stretch}
-    .img-upload-group input[type="url"]{flex:1;min-width:0}
+    .img-upload-group input[type="url"]{flex:1;min-width:0;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-family:inherit;font-size:.82rem;direction:ltr}
     .upload-btn{padding:8px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;font-size:.82rem;font-weight:700;display:flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap}
     .upload-btn:hover{border-color:var(--primary);color:var(--primary);background:rgba(255,107,129,.06)}
     .img-preview-card{width:100%;height:120px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:10px;border:1.5px dashed var(--border)}
@@ -352,6 +354,14 @@
     .orders-status-filter select:focus{border-color:var(--primary);background:var(--card-bg);box-shadow:0 0 0 3px rgba(255,107,129,.12)}
     .orders-results-count{font-size:.82rem;color:var(--text-gray);font-weight:600;margin-bottom:12px;padding-right:4px}
     .orders-results-count strong{color:var(--primary)}
+    .ready-row{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:.88rem;font-weight:600}
+    .ready-row+.ready-row{border-top:1px solid var(--border)}
+    .ready-row i{color:var(--warning)}.ready-row.ok i{color:var(--success)}.ready-row.ok{color:var(--text-gray)}
+    .ready-row .btn{margin-right:auto}
+    .quick-fill{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;font-size:.85rem}
+    .quick-fill input{width:120px;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit}
+    .order-cb{width:18px;height:18px;cursor:pointer;accent-color:var(--primary)}
+    .order-cb:disabled{cursor:not-allowed;opacity:.4}
     @media (max-width:992px){.dash-charts,.dash-bottom{grid-template-columns:1fr}}
     @media (max-width:900px){
       .admin-layout{grid-template-columns:1fr}
@@ -362,6 +372,7 @@
       .main-header{padding:14px 16px}
       .form-grid{grid-template-columns:1fr}
       .hex-label{min-width:60px;font-size:.7rem;padding:3px 6px}
+      .delivery-wilaya-table th,.delivery-wilaya-table td{padding:8px 5px}
       .mt-grid{grid-template-columns:1fr 1fr;gap:8px}
       .mt{padding:6px}
       .mt .color-image-preview{height:120px}
@@ -376,7 +387,7 @@
     .delivery-wilaya-table{width:100%;border-collapse:collapse}
     .delivery-wilaya-table th{background:var(--bg);padding:10px 12px;text-align:right;font-size:.78rem;font-weight:800;color:var(--text-gray)}
     .delivery-wilaya-table td{padding:8px 12px;border-bottom:1px solid var(--border)}
-    .delivery-wilaya-table input[type="number"]{width:100%;max-width:110px;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.82rem;font-family:inherit;outline:none}
+    .delivery-wilaya-table input[type="number"]{width:100%;min-width:78px;max-width:110px;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;background:var(--card-bg);color:var(--text);font-size:.82rem;font-family:inherit;outline:none}
     .delivery-wilaya-table tr.edited{background:rgba(255,107,129,.04)}
     .users-table{width:100%;border-collapse:collapse}
     .users-table th,.users-table td{padding:12px 14px;text-align:right;border-bottom:1px solid var(--border)}
@@ -443,8 +454,6 @@
     .order-mini-more{font-size:.68rem;color:var(--primary);font-weight:700;padding:2px 8px;background:rgba(255,107,129,.1);border-radius:50px;align-self:flex-start;margin-top:2px}
     .short-id-badge{font-family:'Courier New',monospace;font-weight:800;font-size:.82rem;letter-spacing:.5px;color:var(--secondary)}
     /* ====== Ecotrack Integration ====== */
-    .ecotrack-cb{width:18px;height:18px;cursor:pointer;accent-color:var(--primary);}
-    .ecotrack-cb:disabled{cursor:not-allowed;opacity:.35;}
     #ecotrackSelectAll{width:18px;height:18px;cursor:pointer;accent-color:var(--primary);}
     .ecotrack-banner{font-size:.85rem;line-height:1.9;color:var(--text);margin-bottom:20px;padding:16px;
       background:linear-gradient(135deg,rgba(0,136,204,.08),rgba(108,92,231,.08));
@@ -477,12 +486,13 @@
     <div class="login-box">
       <div class="login-logo"><i class="fa-solid fa-shield-halved"></i></div>
       <h2>لوحة التحكم</h2>
-      <p class="login-sub" id="loginSubtitle">الدخول للأدمن فقط</p>
+      <p class="login-sub" id="loginSubtitle">الدخول لفريق المتجر فقط</p>
       <form id="setupForm" style="display:none;">
         <div class="login-field"><label>اسم المستخدم (اتركه فارغاً لاستخدام "admin")</label><input type="text" id="setupUsername" placeholder="admin" autocomplete="off"></div>
-        <div class="login-field"><label>كلمة المرور</label><input type="password" id="setupPassword" placeholder="4 أحرف على الأقل" autocomplete="new-password"></div>
+        <div class="login-field"><label>كلمة المرور</label><input type="password" id="setupPassword" placeholder="8 أحرف على الأقل" autocomplete="new-password"></div>
         <div class="login-field"><label>تأكيد كلمة المرور</label><input type="password" id="setupConfirm" placeholder="أعد إدخال كلمة المرور" autocomplete="new-password"></div>
-        <div class="login-error" id="setupError"></div>        <button type="submit" class="login-btn" id="setupBtn"><i class="fa-solid fa-user-plus"></i> إنشاء حساب الأدمن</button>
+        <div class="login-error" id="setupError"></div>
+        <button type="submit" class="login-btn" id="setupBtn"><i class="fa-solid fa-user-plus"></i> إنشاء حساب الأدمن</button>
       </form>
       <form id="loginForm" style="display:none;">
         <div class="login-field"><label>اسم المستخدم</label><input type="text" id="loginUsername" placeholder="admin" autocomplete="username"></div>
@@ -539,6 +549,10 @@
               <button onclick="switchView('products'); setTimeout(() => openProductModal(), 300);"><i class="fa-solid fa-plus"></i> إضافة منتج</button>
               <button onclick="exportOrdersReport()"><i class="fa-solid fa-file-export"></i> تصدير تقرير الطلبات</button>
             </div>
+          </div>
+          <div class="panel" id="readyPanel" style="display:none;">
+            <div class="panel-header"><h3><i class="fa-solid fa-list-check"></i> جاهزية المتجر</h3></div>
+            <div class="panel-body" id="readyList"></div>
           </div>
           <div class="stats-grid">
             <div class="stat-card"><div class="stat-icon pink"><i class="fa-solid fa-box"></i></div><div class="stat-info"><h3 id="statProducts">0</h3><p>إجمالي المنتجات</p></div></div>
@@ -620,8 +634,8 @@
             <div class="panel-header">
               <h3><i class="fa-solid fa-shopping-bag"></i> الطلبات الواردة</h3>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button class="btn btn-info" onclick="ecotrackSelectAllConfirmed()"><i class="fa-solid fa-check-double"></i> تحديد الكل المؤكد</button>
-                <button class="btn btn-success" onclick="ecotrackPushSelected()"><i class="fa-solid fa-truck"></i> إرسال المحدد إلى Ecotrack</button>
+                <button class="btn btn-info admin-only" onclick="ecotrackSelectAllConfirmed()"><i class="fa-solid fa-check-double"></i> تحديد الكل المؤكد</button>
+                <button class="btn btn-success admin-only" onclick="ecotrackPushSelected()"><i class="fa-solid fa-truck"></i> إرسال المحدد إلى Ecotrack</button>
                 <button class="btn btn-danger" onclick="deleteOldDeliveredOrders()"><i class="fa-solid fa-broom"></i> حذف الطلبات القديمة</button>
                 <button class="btn btn-primary" onclick="exportOrdersReport()"><i class="fa-solid fa-file-export"></i> تصدير تقرير شامل</button>
               </div>
@@ -642,6 +656,13 @@
                     <option value="cancelled">ملغى</option>
                   </select>
                 </div>
+                <div class="orders-status-filter">
+                  <select id="orderDeliveryFilter" onchange="renderOrdersView()">
+                    <option value="all">جميع طرق التوصيل</option>
+                    <option value="home">🏠 إلى المنزل</option>
+                    <option value="agency">📦 من الوكالة</option>
+                  </select>
+                </div>
               </div>
               <div class="orders-results-count" id="ordersResultsCount"></div>
               <div class="table-wrap" id="ordersTableWrap"></div>
@@ -658,6 +679,13 @@
             <div class="panel-body">
               <div style="padding:14px; background:rgba(108,92,231,.06); border-radius:10px; margin-bottom:16px; border-right:4px solid var(--secondary); font-size:.85rem; line-height:1.8; color:var(--text-gray);">
                 <b style="color:var(--secondary);">💡 ملاحظة:</b> اترك الحقل فارغاً (أو ضع 0) لتعطيل طريقة توصيل معينة لهذه الولاية. الطرق المتاحة فقط: <b>المنزل</b> و <b>الوكالة</b>.
+              </div>
+              <div class="quick-fill">
+                <b>تعبئة سريعة:</b>
+                <input type="number" id="fillHome" min="0" placeholder="سعر المنزل" aria-label="سعر المنزل">
+                <input type="number" id="fillAgency" min="0" placeholder="سعر الوكالة" aria-label="سعر الوكالة">
+                <button class="btn btn-sm btn-outline" onclick="quickFillDelivery(false)">للولايات الفارغة</button>
+                <button class="btn btn-sm btn-outline" onclick="quickFillDelivery(true)">لكل الولايات</button>
               </div>
               <div class="delivery-search-wrap">
                 <i class="fa-solid fa-magnifying-glass"></i>
@@ -717,8 +745,8 @@
         <section class="view" id="view-settings">
           <div class="tabs" id="settingsTabs">
             <button class="tab-btn active" data-tab="general">معلومات المتجر</button>
-            <button class="tab-btn" data-tab="hero">البانر والبحث</button>
-            <button class="tab-btn" data-tab="gender">بطاقات الجنس</button>
+            <button class="tab-btn" data-tab="hero">البحث</button>
+            <button class="tab-btn" data-tab="gender">بطاقات بنات / أولاد</button>
             <button class="tab-btn" data-tab="categories">بطاقات الفئات</button>
             <button class="tab-btn" data-tab="social">التواصل</button>
             <button class="tab-btn" data-tab="texts">النصوص</button>
@@ -736,7 +764,7 @@
                 </div>
                 <div class="img-upload-group" style="margin-top:8px;max-width:600px;">
                   <input type="url" id="setLogo" placeholder="رابط الشعار أو ارفع صورة" oninput="updateLogoPreview(this.value)">
-                  <button class="upload-btn" onclick="triggerImageUpload((d) => { document.getElementById('setLogo').value = d; updateLogoPreview(d); })"><i class="fa-solid fa-upload"></i></button>
+                  <button class="upload-btn" onclick="uploadForSettings((d) => { document.getElementById('setLogo').value = d; updateLogoPreview(d); })"><i class="fa-solid fa-upload"></i></button>
                 </div>
               </div>
               <div class="form-grid">
@@ -754,17 +782,17 @@
             </div>
           </div>
           <div class="panel tab-panel" id="tab-hero">
-            <div class="panel-header"><h3><i class="fa-solid fa-image"></i> البانر الرئيسي والبحث</h3></div>
+            <div class="panel-header"><h3><i class="fa-solid fa-image"></i> شريط البحث</h3></div>
             <div class="panel-body">
               <div class="fg"><label>نص شريط البحث (Placeholder)</label><input type="text" id="setSearchPlaceholder" placeholder="ابحث عن ملابس، أحذية، إكسسوارات..."></div>
               <button class="btn btn-primary" style="margin-top:12px;" onclick="saveHeroSettings()"><i class="fa-solid fa-check"></i> حفظ</button>
             </div>
           </div>
           <div class="panel tab-panel" id="tab-gender">
-            <div class="panel-header"><h3><i class="fa-solid fa-child"></i> بطاقات الجنس (بنات / أولاد)</h3></div>
+            <div class="panel-header"><h3><i class="fa-solid fa-child"></i> بطاقات بنات / أولاد</h3></div>
             <div class="panel-body">
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;" id="genderEditorGrid"></div>
-              <button class="btn btn-primary" style="margin-top:20px;" onclick="saveGenderSettings()"><i class="fa-solid fa-check"></i> حفظ بطاقات الجنس</button>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:24px;" id="genderEditorGrid"></div>
+              <button class="btn btn-primary" style="margin-top:20px;" onclick="saveGenderSettings()"><i class="fa-solid fa-check"></i> حفظ البطاقات</button>
             </div>
           </div>
           <div class="panel tab-panel" id="tab-categories">
@@ -781,7 +809,7 @@
                 <div class="fg"><label><i class="fa-brands fa-facebook" style="color:#1877f2;"></i> فيسبوك</label><input type="url" id="setFacebook" placeholder="https://facebook.com/..."></div>
                 <div class="fg"><label><i class="fa-brands fa-instagram" style="color:#e4405f;"></i> إنستغرام</label><input type="url" id="setInstagram" placeholder="https://instagram.com/..."></div>
                 <div class="fg"><label><i class="fa-brands fa-tiktok"></i> تيك توك</label><input type="url" id="setTiktok" placeholder="https://tiktok.com/@..."></div>
-                <div class="fg"><label><i class="fa-brands fa-whatsapp" style="color:#25d366;"></i> واتساب</label><input type="url" id="setWhatsapp" placeholder="https://wa.me/..."></div>
+                <div class="fg"><label><i class="fa-brands fa-whatsapp" style="color:#25d366;"></i> واتساب</label><input type="text" id="setWhatsapp" dir="ltr" placeholder="0550123456"></div>
               </div>
               <button class="btn btn-primary" style="margin-top:12px;" onclick="saveSocialSettings()"><i class="fa-solid fa-check"></i> حفظ الروابط</button>
             </div>
@@ -790,7 +818,9 @@
             <div class="panel-header"><h3><i class="fa-solid fa-text-height"></i> نصوص الموقع</h3></div>
             <div class="panel-body">
               <div class="fg"><label>نص الشريط العلوي</label><input type="text" id="setTopBarText" placeholder="توصيل لجميع الولايات..."></div>
-              <div class="fg"><label>حقوق الفوتر (©)</label><textarea id="setFooterCopyright" placeholder="© 2025 NOVA STORE..."></textarea></div>
+              <div class="fg"><label>حقوق الفوتر (©)</label><input type="text" id="setFooterCopyright" placeholder="اتركه فارغاً ليُكتب تلقائياً مع السنة الحالية"></div>
+              <div class="fg"><label>الشحن والتوصيل (يظهر للزبون فوق جدول الأسعار)</label><textarea id="setShippingInfo" rows="4" placeholder="مثال: التوصيل خلال 24 إلى 72 ساعة. يمكن استبدال المقاس خلال 3 أيام..."></textarea></div>
+              <div class="fg"><label>الأسئلة الشائعة (لا يظهر الرابط في الموقع إذا تركته فارغاً)</label><textarea id="setFaqInfo" rows="6" placeholder="س: هل يمكنني فتح الطرد قبل الدفع؟&#10;ج: ..."></textarea></div>
               <button class="btn btn-primary" style="margin-top:12px;" onclick="saveTextSettings()"><i class="fa-solid fa-check"></i> حفظ النصوص</button>
             </div>
           </div>
@@ -851,27 +881,12 @@
 
               <div class="form-grid">
                 <div class="fg">
-                  <label><i class="fa-solid fa-location-dot"></i> ولاية الانطلاق (From Wilaya Code)</label>
-                  <input type="number" id="setEcotrackFromWilaya" placeholder="16" min="1" max="58" value="16">
-                  <div style="font-size:.72rem;color:var(--text-gray);margin-top:4px;">
-                    رمز الولاية التي تنطلق منها الشحنات (16 = الجزائر العاصمة)
-                  </div>
-                </div>
-                <div class="fg">
-                  <label><i class="fa-solid fa-box"></i> نوع التوصيل الافتراضي</label>
+                  <label><i class="fa-solid fa-box"></i> طلبات "إلى المنزل" تُرسل كـ</label>
                   <select id="setEcotrackDeliveryType">
                     <option value="home">المنزل (Home)</option>
                     <option value="stopdesk">الوكالة (Stop Desk)</option>
                   </select>
                 </div>
-                <div class="fg" style="margin-top:16px;">
-  <label><i class="fa-solid fa-warehouse"></i> معرف الوكالة (Stop Desk ID)</label>
-  <input type="text" id="setEcotrackStopDeskId" placeholder="12345 أو abc-uuid-123"
-         style="direction:ltr;text-align:left;font-family:monospace;font-size:.85rem;">
-  <div style="font-size:.72rem;color:var(--text-gray);margin-top:4px;">
-    مطلوب لإرسال الطلبات كـ "الوكالة". احصل عليه من لوحة تحكم AB Delivery → الوكالات.
-  </div>
-</div>
               </div>
 
               <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;">
@@ -883,7 +898,7 @@
           <div class="panel tab-panel" id="tab-backup">
             <div class="panel-header"><h3><i class="fa-solid fa-database"></i> النسخ الاحتياطي</h3></div>
             <div class="panel-body">
-              <p style="color:var(--text-gray); margin-bottom:16px; font-size:0.9rem;">صدّر جميع بيانات متجرك كملف JSON لحفظها.</p>
+              <p style="color:var(--text-gray); margin-bottom:16px; font-size:0.9rem;">نزّل المنتجات والطلبات والإعدادات وأسعار التوصيل في ملف واحد على جهازك. المفاتيح السرية (تيليجرام وEcotrack) لا تدخل في الملف.</p>
               <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
                 <button class="btn btn-primary" onclick="exportData()"><i class="fa-solid fa-download"></i> تصدير البيانات</button>
               </div>
@@ -902,7 +917,7 @@
                 <b style="color:var(--info);">الأدوار:</b>
                 <ul style="padding-right:20px; margin-top:6px;">
                   <li><span class="user-role-badge role-admin">أدمن</span> — صلاحيات كاملة</li>
-                  <li><span class="user-role-badge role-staff">موظف</span> — لوحة القيادة + المنتجات + الطلبات + التوصيل + الألوان + الإعدادات</li>
+                  <li><span class="user-role-badge role-staff">موظف</span> — لوحة القيادة + المنتجات + الطلبات + أسعار التوصيل (بدون الإعدادات والمستخدمين والإرسال إلى Ecotrack)</li>
                 </ul>
               </div>
               <div class="table-wrap" id="usersTableWrap"></div>
@@ -981,7 +996,7 @@
           <div class="fg"><label>اسم الفئة المعروض</label><input type="text" id="pCategoryLabel" placeholder="شتوي"></div>
           <div class="fg"><label>الجنس</label><select id="pGender"><option value="both">الكل</option><option value="girls">بنات</option><option value="boys">أولاد</option></select></div>
           <div class="fg"><label>السعر الحالي (د.ج) *</label><input type="number" id="pPrice" min="0" placeholder="3200"></div>
-          <div class="fg"><label>السعر القديم (د.ج)</label><input type="number" id="pOldPrice" min="0" placeholder="اتركه فارغاً إن لم يوجد"></div>
+          <div class="fg"><label>السعر قبل الخصم (د.ج)</label><input type="number" id="pOldPrice" min="0" placeholder="اتركه فارغاً إن لم يوجد"></div>
           <div class="fg">
             <label for="pStock"><i class="fa-solid fa-boxes-stacked"></i> عدد القطع في المخزون</label>
             <input type="number" id="pStock" min="0" step="1" inputmode="numeric" placeholder="مثال: 30" oninput="onStockInput()">
@@ -1179,15 +1194,14 @@
     const API_BASE = '';
     const TOKEN_KEY = 'babyshop_admin_token';
     const DEFAULT_THEME = { primary: '#ff6b81', secondary: '#6c5ce7' };
-    const DEFAULT_DELIVERY = { home: 600, agency: 400 };
     const DEFAULT_SETTINGS = {
       logo: '',
-      storeName: 'NOVA STORE', phone: '0550 00 00 00', phones: ['0550 00 00 00'],
-      email: '', address: 'الجزائر العاصمة، الجزائر',
-      facebook: '#', instagram: '#', tiktok: '#', whatsapp: '#',
-      topBarText: 'توصيل لجميع الولايات | الدفع عند الاستلام ',
+      storeName: 'NOVA STORE', phone: '', phones: [],
+      email: '', address: '',
+      facebook: '', instagram: '', tiktok: '', whatsapp: '',
+      topBarText: 'توصيل لجميع الولايات | الدفع عند الاستلام',
       searchPlaceholder: 'ابحث عن ملابس، أحذية، إكسسوارات...',
-      footerCopyright: '© 2025 NOVA STORE - جميع الحقوق محفوظة',
+      footerCopyright: '', shippingInfo: '', faqInfo: '',
       telegramBotToken: '',
       telegramChatId: '',
       telegramExtraChatIds: '[]',
@@ -1201,7 +1215,6 @@
         babies: { image: 'https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80', title: 'مواليد', subtitle: 'نعومة وحنان' }
       },
       ecotrackToken: '',
-      ecotrackFromWilaya: '16',
       ecotrackDeliveryType: 'home'
     };
 
@@ -1282,44 +1295,56 @@
 
     let authToken = localStorage.getItem(TOKEN_KEY) || '';
     let currentUser = null;
-    let data = { products: [], settings: {...DEFAULT_SETTINGS}, theme: {...DEFAULT_THEME}, delivery: {...DEFAULT_DELIVERY}, orders: [], stats: null };
+    let data = { products: [], settings: {...DEFAULT_SETTINGS}, theme: {...DEFAULT_THEME}, orders: [] };
     let currentViewingOrderId = null;
     let ageRows = [], detailRows = [], colorRows = [], comboRows = [];
     let phoneRows = [];
+    const pendingFiles = new Map(); // ملفات اختيرت ولم تُرفع بعد: رابط المعاينة ← الملف
     let usersCache = [];
     let deliveryAllCache = { byWilaya: {} };
     let wilayasCache = [];
     let activityUserCache = null;
     let extraChatIds = [];
 
-    // ✅ رقم طلب قصير (ORD-1, ORD-2, ...)
-    function getShortOrderId(order) {
-      if (!order || !order.orderId) return 'ORD-?';
-      const sorted = [...data.orders].sort((a, b) => {
-        const ta = new Date(a.createdAt || 0).getTime();
-        const tb = new Date(b.createdAt || 0).getTime();
-        if (ta !== tb) return ta - tb;
-        return String(a.orderId).localeCompare(String(b.orderId));
-      });
-      const idx = sorted.findIndex(o => o.orderId === order.orderId);
-      return `ORD-${idx >= 0 ? idx + 1 : '?'}`;
+    // رقم الطلب ثابت (يأتي من السيرفر) وهو نفسه الذي يظهر للزبون وفي تيليجرام
+    function getShortOrderId(order) { return order?.displayId || 'ORD-?'; }
+
+    // بحث يتسامح مع الهمزات والتاء المربوطة وترتيب الكلمات
+    function normalizeSearchText(text) {
+      return String(text || '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/[\u064B-\u065F\u0610-\u061A\u06D6-\u06ED]/g, '')
+        .replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+    function matchesSearch(query, fields) {
+      const text = normalizeSearchText(fields.join(' '));
+      return normalizeSearchText(query).split(' ').filter(Boolean).every(w => text.includes(w));
+    }
+    // قاعدة البيانات تحفظ التاريخ بتوقيت UTC بدون أن تذكر ذلك
+    function toDate(value) {
+      return new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value) ? value.replace(' ', 'T') + 'Z' : value);
+    }
+    function localDayKey(value) {
+      const d = toDate(value);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function showToast(msg, type = 'success') {
       const t = document.getElementById('toast');
       t.className = `toast ${type}`;
       const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'circle-exclamation' : 'circle-info';
-      t.innerHTML = `<i class="fa-solid fa-${icon}"></i> ${msg}`;
+      t.innerHTML = `<i class="fa-solid fa-${icon}"></i> ${escapeHtml(msg)}`;
       requestAnimationFrame(() => t.classList.add('show'));
       clearTimeout(t._timer);
       t._timer = setTimeout(() => t.classList.remove('show'), 3500);
     }
     function showLoading(show) { document.getElementById('loadingOverlay').classList.toggle('show', show); }
-    function escapeAttr(str) { return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function escapeAttr(str) { return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
     function isVideoUrl(url) {
       if (!url || typeof url !== 'string') return false;
       if (url.startsWith('data:video/')) return true;
+      if (pendingFiles.has(url)) return pendingFiles.get(url).type.startsWith('video/');
       return /\.(mp4|webm|ogg|mov|avi|mkv|m4v)(\?|$)/i.test(url);
     }
     function deepMerge(target, source) {
@@ -1392,7 +1417,7 @@
     function showLoginForm() {
       document.getElementById('setupForm').style.display = 'none';
       document.getElementById('loginForm').style.display = 'block';
-      document.getElementById('loginSubtitle').textContent = 'الدخول للأدمن فقط';
+      document.getElementById('loginSubtitle').textContent = 'الدخول لفريق المتجر فقط';
     }
     function showSetupForm() {
       document.getElementById('setupForm').style.display = 'block';
@@ -1401,15 +1426,8 @@
     }
 
     async function checkSetupNeeded() {
-      try {
-        const res = await fetch(API_BASE + '/api/auth/setup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: 'x' })
-        });
-        const json = await res.json().catch(() => ({}));
-        return json.error === 'Setup already done' ? false : true;
-      } catch (e) { return false; }
+      try { return !!(await apiJSON('/api/auth/setup-status')).needed; }
+      catch (e) { showToast(e.message || 'تعذّر الاتصال بالسيرفر', 'error'); return false; }
     }
 
     document.getElementById('setupForm').addEventListener('submit', async (e) => {
@@ -1418,7 +1436,7 @@
       const username = document.getElementById('setupUsername').value.trim() || 'admin';
       const password = document.getElementById('setupPassword').value;
       const confirm = document.getElementById('setupConfirm').value;
-      if (password.length < 4) { errEl.textContent = 'كلمة المرور قصيرة (4 أحرف على الأقل).'; return; }
+      if (password.length < 8) { errEl.textContent = 'كلمة المرور قصيرة (8 أحرف على الأقل).'; return; }
       if (password !== confirm) { errEl.textContent = 'كلمتا المرور غير متطابقتين.'; return; }
       const btn = document.getElementById('setupBtn'); btn.disabled = true;
       try {
@@ -1462,23 +1480,26 @@
     }
 
     async function loadSettingsFromAPI() {
-      const s = await apiJSON('/api/settings').catch(() => ({}));
+      const s = await apiJSON('/api/settings');
       ['girlsCard', 'boysCard', 'categoryCards'].forEach(key => {
         if (typeof s[key] === 'string') { try { s[key] = JSON.parse(s[key]); } catch(e) { delete s[key]; } }
       });
+      if (typeof s.phones === 'string') {
+        try { s.phones = [].concat(JSON.parse(s.phones)).map(String); }
+        catch (e) { s.phones = s.phones.split(',').map(p => p.trim()).filter(Boolean); }
+      }
+      ['facebook', 'instagram', 'tiktok', 'whatsapp'].forEach(key => { if (s[key] === '#') s[key] = ''; });
       return deepMerge(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), s);
     }
 
     async function loadAllData() {
-      const [products, settings, theme, delivery, orders, stats] = await Promise.all([
-        apiJSON('/api/products?include_hidden=1').catch(() => []),
+      const [products, settings, theme, orders] = await Promise.all([
+        apiJSON('/api/products?include_hidden=1'),
         loadSettingsFromAPI(),
         apiJSON('/api/theme').catch(() => ({...DEFAULT_THEME})),
-        apiJSON('/api/delivery').catch(() => ({...DEFAULT_DELIVERY})),
-        apiJSON('/api/orders').catch(() => []),
-        apiJSON('/api/stats').catch(() => null)
+        apiJSON('/api/orders')
       ]);
-      data = { products, settings, theme, delivery, orders, stats };
+      data = { products, settings, theme, orders };
       if (!data.theme.primary) data.theme.primary = DEFAULT_THEME.primary;
       if (!data.theme.secondary) data.theme.secondary = DEFAULT_THEME.secondary;
       data.theme.primaryDark = darkenHex(data.theme.primary, 15);
@@ -1509,13 +1530,17 @@
       document.getElementById('headerIcon').className = `fa-solid fa-${info.icon}`;
       document.getElementById('sidebar').classList.remove('open');
       if (viewName === 'products' && authToken) refreshProducts();
-      if (viewName === 'delivery') loadDeliveryAll().catch(() => {});
+      if (viewName === 'orders' && authToken) refreshOrders();
+      if (viewName === 'delivery' && !document.querySelector('#deliveryTableBody tr.edited')) loadDeliveryAll().catch(() => {});
       if (viewName === 'users') loadUsers().catch(() => {});
       if (viewName === 'trash') loadTrash().catch(() => {});
-      if (viewName === 'backups') loadBackups().catch(() => {});       if (viewName === 'errors') loadErrorLogs().catch(() => {});
+      if (viewName === 'backups') loadBackups().catch(() => {});
+      if (viewName === 'errors') loadErrorLogs().catch(() => {});
     }
     document.querySelectorAll('.nav-item').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
-    document.getElementById('mobileToggle').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('open'));
+    document.getElementById('mobileToggle').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('sidebar').classList.toggle('open'); });
+    // على الهاتف: الضغط خارج القائمة يغلقها
+    document.addEventListener('click', (e) => { if (!e.target.closest('#sidebar')) document.getElementById('sidebar').classList.remove('open'); });
     document.querySelectorAll('.tab-btn').forEach(tab => {
       tab.addEventListener('click', () => {
         const parent = tab.closest('.view') || document;
@@ -1594,7 +1619,32 @@
       if (pending > 0) { badge.textContent = pending; badge.style.display = 'inline-block'; } else badge.style.display = 'none';
       document.getElementById('welcomeTitle').textContent = 'مرحباً بك في لوحة التحكم 👋';
       document.getElementById('welcomeSubtitle').textContent = pending > 0 ? `لديك ${pending} طلب قيد الانتظار` : 'لا توجد طلبات معلقة حالياً';
+      renderReadiness();
       renderSalesChart(); renderStatusChart(); renderTopProducts(); renderPendingNotifications(); renderRecentOrders();
+    }
+
+    // ما ينقص المتجر قبل استقبال الطلبات. تختفي القائمة عندما يكتمل كل شيء
+    function renderReadiness() {
+      const panel = document.getElementById('readyPanel');
+      if (currentUser?.role !== 'admin' || !wilayasCache.length) { panel.style.display = 'none'; return; }
+      const s = data.settings, prices = deliveryAllCache.byWilaya || {};
+      const noPrice = wilayasCache.filter(w => !(prices[w.name]?.home > 0 || prices[w.name]?.agency > 0)).length;
+      const visible = data.products.filter(p => !p.hidden).length;
+      const steps = [
+        { ok: visible > 0, text: 'منتج واحد على الأقل ظاهر في الموقع', view: 'products' },
+        { ok: noPrice === 0, text: noPrice ? `أسعار التوصيل: ${noPrice} ولاية بدون سعر (لا يمكن الطلب منها)` : 'أسعار التوصيل لكل الولايات', view: 'delivery' },
+        { ok: (s.phones || []).length > 0, text: 'رقم هاتف المتجر', view: 'settings', tab: 'general' },
+        { ok: !!(s.whatsapp || s.facebook || s.instagram || s.tiktok), text: 'رابط تواصل واحد على الأقل (واتساب، فيسبوك...)', view: 'settings', tab: 'social' },
+        { ok: !!(s.telegramBotToken && s.telegramChatId), text: 'إشعار تيليجرام عند كل طلب جديد', view: 'settings', tab: 'telegram' }
+      ];
+      panel.style.display = steps.every(x => x.ok) ? 'none' : '';
+      document.getElementById('readyList').innerHTML = steps.map(x => `<div class="ready-row ${x.ok ? 'ok' : ''}">
+        <i class="fa-solid ${x.ok ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i><span>${x.text}</span>
+        ${x.ok ? '' : `<button class="btn btn-sm btn-outline" onclick="goToSetting('${x.view}', '${x.tab || ''}')">إكمال</button>`}</div>`).join('');
+    }
+    function goToSetting(view, tab) {
+      switchView(view);
+      if (tab) document.querySelector(`.tab-btn[data-tab="${tab}"]`).click();
     }
 
     function getTopProductsPeriod() {
@@ -1619,7 +1669,7 @@
       let maxTotal = 0;
       for (let i = daysCount - 1; i >= 0; i--) {
         const d = new Date(today); d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0,10);
+        const key = localDayKey(d);
         const label = daysCount <= 15 
           ? d.toLocaleDateString('ar-DZ', { weekday: 'short' })
           : `${d.getDate()}/${d.getMonth()+1}`;
@@ -1627,7 +1677,7 @@
       }
       deliveredOrders.forEach(o => {
         try {
-          const key = new Date(o.createdAt).toISOString().slice(0,10);
+          const key = localDayKey(o.createdAt);
           // ✅ صافي المبيعات — بدون احتساب التوصيل
           if (days[key]) days[key].total += (Number(o.subtotal) || 0);
         } catch(e) {}
@@ -1670,7 +1720,7 @@
       } else {
         chartEl.innerHTML = values.map(d => {
           const bh = Math.max(4, (d.total / maxTotal) * 100);
-          return `<div class="vbar-wrapper"><span class="vbar-value">${d.total > 0 ? d.total.toLocaleString() : ''}</span><div class="vbar" style="height:${bh}%;" title="${d.total.toLocaleString()} د.ج"></div><span class="vbar-label">${d.label}</span></div>`;
+          return `<div class="vbar-wrapper"><span class="vbar-value">${d.total > 0 ? d.total.toLocaleString() : ''}</span><div class="vbar" style="height:${bh * 1.4}px;" title="${d.total.toLocaleString()} د.ج"></div><span class="vbar-label">${d.label}</span></div>`;
         }).join('');
       }
     }
@@ -1741,8 +1791,9 @@
 
     function renderPendingNotifications() {
       const el = document.getElementById('notificationsList');
-      const pending = data.orders.filter(o => !o.status || o.status === 'pending').slice(0, 5);
-      document.getElementById('pendingBadge').textContent = pending.length;
+      const allPending = data.orders.filter(o => !o.status || o.status === 'pending');
+      const pending = allPending.slice(0, 5);
+      document.getElementById('pendingBadge').textContent = allPending.length;
       if (!pending.length) { el.innerHTML = '<p style="text-align:center;color:var(--text-gray);padding:40px 20px;"><i class="fa-solid fa-check-circle" style="font-size:2rem;opacity:0.3;display:block;margin-bottom:8px;"></i> لا توجد طلبات معلقة</p>'; return; }
       el.innerHTML = pending.map(o => `<div class="notification-item" onclick="viewOrder('${escapeAttr(o.orderId)}')">
         <div class="notification-icon"><i class="fa-solid fa-clock"></i></div>
@@ -1769,11 +1820,11 @@
     function deliveryLabel(m) { return { home: 'المنزل', agency: 'الوكالة' }[m] || 'المنزل'; }
     function formatDate(iso) {
       if (!iso) return '-';
-      try { const d = new Date(iso); return d.toLocaleDateString('ar-DZ') + ' ' + d.toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' }); } catch(e) { return '-'; }
+      try { const d = toDate(iso); return d.toLocaleDateString('ar-DZ') + ' ' + d.toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' }); } catch(e) { return '-'; }
     }
     function formatDateOnly(iso) {
       if (!iso) return '-';
-      try { return new Date(iso).toLocaleDateString('ar-DZ'); } catch(e) { return '-'; }
+      try { return toDate(iso).toLocaleDateString('ar-DZ'); } catch(e) { return '-'; }
     }
 
     function buildPhoneLink(phone) {
@@ -1807,16 +1858,23 @@
       return `<div class="order-mini-items">${html}${more}</div>`;
     }
 
-    function renderOrdersTable(orders) {
+    // selectable: عمود التحديد للإرسال إلى Ecotrack (للأدمن، والطلبات المؤكدة فقط)
+    const selectedOrders = new Set();
+    function renderOrdersTable(orders, selectable = false) {
       if (!orders.length) return `<div class="empty-state"><i class="fa-solid fa-inbox"></i><p>لا توجد طلبات</p></div>`;
-      return `<table><thead><tr><th>رقم الطلب</th><th>العميل</th><th>الهاتف</th><th>المنتجات (الاسم • اللون • العمر • الكمية)</th><th>المبلغ</th><th>الحالة</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>
+      const confirmed = orders.filter(o => o.status === 'confirmed');
+      const allSelected = confirmed.length > 0 && confirmed.every(o => selectedOrders.has(o.orderId));
+      return `<table><thead><tr>${selectable ? `<th style="width:40px;"><input type="checkbox" class="order-cb" title="تحديد كل المؤكدة" aria-label="تحديد كل الطلبات المؤكدة" ${allSelected ? 'checked' : ''} ${confirmed.length ? '' : 'disabled'} onchange="ecotrackSelectAllConfirmed()"></th>` : ''}<th>رقم الطلب</th><th>العميل</th><th>الهاتف</th><th>المنتجات</th><th>المبلغ</th><th>التوصيل</th><th>الحالة</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>
         ${orders.map(o => {
+          const canSelect = o.status === 'confirmed';
           return `<tr>
+            ${selectable ? `<td><input type="checkbox" class="order-cb" aria-label="تحديد الطلب" title="${canSelect ? 'تحديد الطلب' : 'يمكن تحديد الطلبات المؤكدة فقط'}" ${canSelect ? '' : 'disabled'} ${selectedOrders.has(o.orderId) ? 'checked' : ''} onchange="toggleOrderSelection('${escapeAttr(o.orderId)}', this.checked)"></td>` : ''}
             <td style="font-size:0.8rem; font-weight:700; white-space:nowrap;"><span class="short-id-badge">${escapeHtml(getShortOrderId(o))}</span></td>
             <td>${escapeHtml((o.firstName||'') + ' ' + (o.lastName||''))}</td>
             <td>${buildPhoneLink(o.phone1)}</td>
             <td>${buildOrderItemsCell(o.items || [])}</td>
             <td style="font-weight:800; color:var(--primary-dark); white-space:nowrap;">${(o.total||0).toLocaleString()} د.ج</td>
+            <td><span class="ecotrack-delivery-badge ${o.deliveryMethod === 'agency' ? 'agency">📦 وكالة' : 'home">🏠 منزل'}</span></td>
             <td>${statusBadge(o.status)}</td>
             <td style="font-size:0.8rem; white-space:nowrap;">${formatDate(o.createdAt)}</td>
             <td><div class="row-actions">
@@ -1840,6 +1898,7 @@
         await apiJSON(`/api/orders/${encodeURIComponent(orderId)}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
         const order = data.orders.find(o => o.orderId === orderId);
         if (order) order.status = status;
+        if (status !== 'confirmed') selectedOrders.delete(orderId);
         renderDashboard();
         renderOrdersView();
         showToast('تم تحديث حالة الطلب ✓');
@@ -1858,13 +1917,14 @@
       if (!orderId) return;
       const order = data.orders.find(o => o.orderId === orderId);
       const displayId = order ? getShortOrderId(order) : orderId;
-      if (!confirm(`هل تريد حذف الطلب "${displayId}" نهائياً؟\nلا يمكن التراجع!`)) return;
+      if (!confirm(`هل تريد حذف الطلب "${displayId}"؟\nسينتقل إلى سلة المحذوفات ويمكن استعادته منها.`)) return;
       showLoading(true);
       try {
         await apiJSON(`/api/orders/${encodeURIComponent(orderId)}`, { method: 'DELETE' });
         data.orders = data.orders.filter(o => o.orderId !== orderId);
         renderDashboard(); renderOrdersView(); closeOrderDetails();
-        showToast('تم حذف الطلب ✓', 'info');
+        selectedOrders.delete(orderId);
+        showToast('نُقل الطلب إلى سلة المحذوفات', 'info');
         refreshProducts();
       } catch (err) { showToast(err.message || 'فشل حذف الطلب', 'error'); }
       finally { showLoading(false); }
@@ -1877,7 +1937,7 @@
         try { return new Date(o.createdAt).getTime() < cutoff; } catch { return false; }
       });
       if (oldDelivered.length === 0) { showToast('لا توجد طلبات مُسلَّمة قديمة (أكثر من 30 يوماً) لحذفها', 'info'); return; }
-      if (!confirm(`هل تريد حذف ${oldDelivered.length} طلب مُسلَّم قديم (أكثر من 30 يوماً)؟\nلا يمكن التراجع!`)) return;
+      if (!confirm(`هل تريد حذف ${oldDelivered.length} طلب مُسلَّم قديم (أكثر من 30 يوماً)؟\nستنقص من أرقام الإيرادات، وتنتقل إلى سلة المحذوفات حيث يمكن استعادتها.`)) return;
       showLoading(true);
       let successCount = 0, failCount = 0;
       for (const o of oldDelivered) {
@@ -1889,55 +1949,37 @@
       showLoading(false);
       showToast(`تم حذف ${successCount} طلب${failCount > 0 ? ` (فشل ${failCount})` : ''} ✓`, 'success');
     }
-    function renderOrdersView() {
-      const wrap = document.getElementById('ordersTableWrap');
-      const countEl = document.getElementById('ordersResultsCount');
-      const filter = (document.getElementById('orderStatusFilter')?.value) || 'all';
-      const rawSearch = (document.getElementById('orderSearchInput')?.value || '').trim();
-
-      // ✅ بحث ذكي: يتجاهل ترتيب الكلمات + الهمزات + التاء المربوطة
-      const normalizeSearchText = (s) => String(s || '')
-        .replace(/[أإآٱ]/g, 'ا')
-        .replace(/ة/g, 'ه')
-        .replace(/ى/g, 'ي')
-        .replace(/[\u064B-\u065F\u0610-\u061A\u06D6-\u06ED]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
-
-      const searchWords = normalizeSearchText(rawSearch).split(' ').filter(Boolean);
-
-      let filtered = data.orders;
-      if (filter !== 'all') filtered = filtered.filter(o => (o.status || 'pending') === filter);
-
-      // ✅ تطبيق البحث الذكي — كل كلمة يجب أن توجد في الطلب (بأي ترتيب)
-      if (searchWords.length > 0) {
-        filtered = filtered.filter(o => {
-          const searchableText = normalizeSearchText([
-            o.orderId,
-            getShortOrderId(o),
-            o.firstName,
-            o.lastName,
-            o.phone1,
-            o.phone2,
-            o.wilaya,
-            o.municipality
-          ].join(' '));
-
-          return searchWords.every(w => searchableText.includes(w));
-        });
-      }
-
-      if (countEl) {
-        const total = data.orders.length;
-        countEl.innerHTML = `عرض <strong>${filtered.length}</strong> من إجمالي <strong>${total}</strong> طلب${rawSearch ? ' — نتائج البحث عن "' + escapeHtml(rawSearch) + '"' : ''}`;
-      }
-      if (!filtered.length) {
-        wrap.innerHTML = `<div class="empty-state"><i class="fa-solid fa-inbox"></i><p>${rawSearch ? 'لا توجد طلبات مطابقة لبحثك' : 'لا توجد طلبات'}</p></div>`;
-        return;
-      }
-      wrap.innerHTML = renderOrdersTable(filtered);
+    function filteredOrders() {
+      const status = document.getElementById('orderStatusFilter').value;
+      const delivery = document.getElementById('orderDeliveryFilter').value;
+      const search = document.getElementById('orderSearchInput').value.trim();
+      return data.orders.filter(o =>
+        (status === 'all' || (o.status || 'pending') === status) &&
+        (delivery === 'all' || (o.deliveryMethod === 'agency' ? 'agency' : 'home') === delivery) &&
+        (!search || matchesSearch(search, [o.orderId, getShortOrderId(o), o.firstName, o.lastName, o.phone1, o.phone2, o.wilaya, o.municipality, o.trackingNumber])));
     }
+    function renderOrdersView() {
+      const list = filteredOrders();
+      const search = document.getElementById('orderSearchInput').value.trim();
+      document.getElementById('ordersResultsCount').innerHTML = `عرض <strong>${list.length}</strong> من إجمالي <strong>${data.orders.length}</strong> طلب${search ? ' — نتائج البحث عن "' + escapeHtml(search) + '"' : ''}`;
+      document.getElementById('ordersTableWrap').innerHTML = renderOrdersTable(list, currentUser?.role === 'admin');
+    }
+    // الطلبات الجديدة تظهر وحدها دون إعادة تحميل الصفحة
+    async function refreshOrders() {
+      try {
+        const fresh = await apiJSON('/api/orders');
+        if (JSON.stringify(fresh) === JSON.stringify(data.orders)) return;
+        const known = new Set(data.orders.map(o => o.orderId));
+        const added = fresh.filter(o => !known.has(o.orderId) && o.status === 'pending').length;
+        data.orders = fresh;
+        renderDashboard(); renderOrdersView();
+        if (added) { showToast(added === 1 ? 'وصل طلب جديد 🎉' : `وصل ${added} طلبات جديدة 🎉`); refreshProducts(); }
+      } catch (e) { console.warn('orders refresh failed', e); }
+    }
+    setInterval(() => {
+      const busy = document.activeElement?.closest?.('#ordersTableWrap select, #productsTableWrap input, #recentOrdersWrap select');
+      if (authToken && currentUser && !document.hidden && !busy) refreshOrders();
+    }, 60000);
 
     function viewOrder(orderId) {
       const order = data.orders.find(o => o.orderId === orderId);
@@ -1983,6 +2025,7 @@
             <div class="order-info-item"><strong>التاريخ:</strong> ${formatDate(order.createdAt)}</div>
             <div class="order-info-item"><strong>الحالة:</strong> ${statusBadge(order.status)}</div>
             <div class="order-info-item"><strong>عدد القطع:</strong> ${itemsCount}</div>
+            ${order.trackingNumber ? `<div class="order-info-item"><strong>رقم التتبع:</strong> <span dir="ltr">${escapeHtml(order.trackingNumber)}</span></div>` : ''}
           </div></div>
 
           <div class="order-section"><h4><i class="fa-solid fa-user"></i> معلومات العميل</h4><div class="order-info-grid">
@@ -2017,6 +2060,7 @@
         const searchInput = document.getElementById('orderSearchInput');
         const filterSelect = document.getElementById('orderStatusFilter');
         if (filterSelect) filterSelect.value = 'all';
+        document.getElementById('orderDeliveryFilter').value = 'all';
         if (searchInput) searchInput.value = '';
         renderOrdersView();
         const tableWrap = document.getElementById('ordersTableWrap');
@@ -2040,41 +2084,7 @@
     function exportOrdersReport() {
       const filter = (document.getElementById('orderStatusFilter')?.value) || 'all';
       const rawSearch = (document.getElementById('orderSearchInput')?.value || '').trim();
-      const search = rawSearch.toLowerCase();
-
-      // ✅ نفس البحث الذكي (يتجاهل ترتيب الكلمات + الهمزات)
-      const normalizeSearchText = (s) => String(s || '')
-        .replace(/[أإآٱ]/g, 'ا')
-        .replace(/ة/g, 'ه')
-        .replace(/ى/g, 'ي')
-        .replace(/[\u064B-\u065F\u0610-\u061A\u06D6-\u06ED]/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
-
-      const searchWords = normalizeSearchText(rawSearch).split(' ').filter(Boolean);
-
-      let filtered = data.orders;
-      if (filter !== 'all') filtered = filtered.filter(o => (o.status || 'pending') === filter);
-
-      // ✅ تطبيق البحث الذكي — كل كلمة يجب أن توجد في الطلب (بأي ترتيب)
-      if (searchWords.length > 0) {
-        filtered = filtered.filter(o => {
-          const searchableText = normalizeSearchText([
-            o.orderId,
-            getShortOrderId(o),
-            o.firstName,
-            o.lastName,
-            o.phone1,
-            o.phone2,
-            o.wilaya,
-            o.municipality
-          ].join(' '));
-
-          return searchWords.every(w => searchableText.includes(w));
-        });
-      }
-
+      const filtered = filteredOrders();
       if (!filtered.length) { showToast('لا توجد طلبات لتصديرها', 'error'); return; }
       const win = window.open('', '_blank');
 
@@ -2185,12 +2195,12 @@
     // PRODUCTS TABLE
     // ============================================================
     function renderProductsTable() {
-      const query = (document.getElementById('productSearch').value || '').toLowerCase().trim();
+      const query = document.getElementById('productSearch').value.trim();
       let products = data.products;
-      if (query) products = products.filter(p => (p.name||'').toLowerCase().includes(query) || (p.categoryLabel||'').toLowerCase().includes(query) || (p.category||'').toLowerCase().includes(query));
+      if (query) products = products.filter(p => matchesSearch(query, [p.name, p.categoryLabel, p.category]));
       const wrap = document.getElementById('productsTableWrap');
       if (!products.length) { wrap.innerHTML = `<div class="empty-state"><i class="fa-solid fa-box-open"></i><p>لا توجد منتجات</p></div>`; return; }
-      wrap.innerHTML = `<table><thead><tr><th>الصورة</th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>الخصم</th><th>الألوان / الصور</th><th>المخزون</th><th>إخفاء من الموقع</th><th>إجراءات</th></tr></thead><tbody>
+      wrap.innerHTML = `<table><thead><tr><th>الصورة</th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>قبل الخصم</th><th>الألوان / الصور</th><th>المخزون</th><th>إخفاء من الموقع</th><th>إجراءات</th></tr></thead><tbody>
         ${products.map(p => {
           const thumb = getProductThumb(p);
           const uniqueImgs = new Set();
@@ -2209,11 +2219,11 @@
           const stockText = !hasStock ? 'بدون عدد محدد' : stock <= 0 ? 'نفد المخزون' : stock <= 5 ? 'كمية قليلة' : 'قطعة';
           return `<tr style="${rowStyle}">
             <td>${thumbHtml}</td>
-            <td style="font-weight:700;">${escapeHtml(p.name)}</td>
+            <td style="font-weight:700;min-width:130px;">${escapeHtml(p.name)}</td>
             <td><span class="status-badge" style="background:rgba(108,92,231,0.12); color:var(--secondary);">${escapeHtml(p.categoryLabel)}</span></td>
-            <td style="font-weight:800; color:var(--primary-dark);">${p.price.toLocaleString()} د.ج</td>
-            <td style="font-size:0.82rem;">${p.oldPrice ? p.oldPrice.toLocaleString() + ' د.ج' : '-'}</td>
-            <td><span style="font-weight:700;">${p.colors.length} لون</span> <span style="font-size:0.75rem; color:var(--text-gray);">(${totalImages} صورة)</span></td>
+            <td style="font-weight:800; color:var(--primary-dark); white-space:nowrap;">${p.price.toLocaleString()} د.ج</td>
+            <td style="font-size:0.82rem; white-space:nowrap;">${p.oldPrice ? p.oldPrice.toLocaleString() + ' د.ج' : '-'}</td>
+            <td><span style="font-weight:700;">${p.isSet && p.combos?.length ? p.combos.length + ' طقم' : p.colors.length + ' لون'}</span> <span style="font-size:0.75rem; color:var(--text-gray);">(${totalImages} صورة)</span></td>
             <td><div class="stock-cell ${stockClass}">
               <input type="number" id="stockInput-${p.id}" min="0" step="1" inputmode="numeric" value="${hasStock ? stock : ''}" placeholder="—" aria-label="عدد القطع في المخزون" onchange="saveQuickStock(${p.id}, this)" onkeydown="if(event.key==='Enter')this.blur()">
               ${stockText}
@@ -2290,12 +2300,12 @@
     }
 
     async function deleteProduct(id) {
-      if (!confirm('هل تريد حذف هذا المنتج نهائياً؟')) return;
+      if (!confirm('حذف هذا المنتج؟\nسينتقل إلى سلة المحذوفات ويمكن استعادته منها.')) return;
       try {
         await apiJSON(`/api/products/${id}`, { method: 'DELETE' });
         data.products = data.products.filter(p => p.id !== id);
         renderProductsTable(); renderDashboard();
-        showToast('تم حذف المنتج', 'info');
+        showToast('نُقل المنتج إلى سلة المحذوفات', 'info');
       } catch(err) { showToast(err.message || 'فشل الحذف', 'error'); }
     }
 
@@ -2622,18 +2632,12 @@
       m.pose = pose;
       renderMediaOwner(kind);
     }
-    // رفع الملفات الجديدة واحداً واحداً قبل الحفظ، حتى لا يصبح طلب الحفظ ضخماً
+    // رفع الملفات الجديدة واحداً واحداً قبل الحفظ
     async function uploadPendingMedia(rows, onProgress) {
-      const pending = rows.flatMap(row => row.media).filter(m => m.url.startsWith('data:'));
+      const pending = rows.flatMap(row => row.media).filter(m => pendingFiles.has(m.url));
       for (let i = 0; i < pending.length; i++) {
         onProgress(i + 1, pending.length);
-        try {
-          const up = await apiJSON('/api/upload', { method: 'POST', body: JSON.stringify({ file: pending[i].url, folder: 'babyshop/products' }) });
-          if (up.url) pending[i].url = up.url;
-        } catch (err) {
-          if (pending[i].url.length > 4000000) throw new Error('تعذّر رفع أحد الملفات لأن حجمه كبير — جرّب ملفاً أصغر');
-          console.warn('upload failed, server will retry on save:', err); // السيرفر يعيد محاولة الرفع عند الحفظ
-        }
+        pending[i].url = await uploadFile(pending[i].url);
       }
     }
 
@@ -2810,12 +2814,13 @@
         badge = document.getElementById('pCustomBadge').value.trim();
         if (badge) saveCustomBadge(badge);
       }
-      const badgeColor = document.getElementById('pBadgeColorSelect').value || '#feca57';
+      const badgeColor = document.getElementById('pBadgeColorLabel').textContent.trim().toLowerCase();
       const badgeColorName = document.getElementById('pBadgeColorName').textContent || '';
       const description = document.getElementById('pDescription').value.trim();
 
       if (!name) return showToast('اسم المنتج مطلوب', 'error');
       if (price <= 0) return showToast('السعر يجب أن يكون أكبر من 0', 'error');
+      if (oldPrice && oldPrice <= price) return showToast('السعر قبل الخصم يجب أن يكون أكبر من السعر الحالي (أو اتركه فارغاً)', 'error');
       const stockInput = document.getElementById('pStock');
       if (stockInput.validity.badInput || (stockInput.value !== '' && !/^\d+$/.test(stockInput.value))) return showToast('عدد القطع في المخزون يجب أن يكون رقماً صحيحاً', 'error');
       const stock = stockInput.value === '' ? null : Number(stockInput.value);
@@ -2823,12 +2828,15 @@
       if (!ageRows.filter(a => a.trim()).length) return showToast('أضف عمراً واحداً على الأقل', 'error');
 
       const isSet = document.getElementById('pIsSet').checked;
-      const cleanAges = ageRows.filter(a => a.trim());
+      const cleanAges = [...new Set(ageRows.map(a => a.trim()).filter(Boolean))];
 
       if (isSet) {
         if (!comboRows.length) return showToast('أضف طقماً واحداً على الأقل', 'error');
         for (let ci = 0; ci < comboRows.length; ci++) {
           const combo = comboRows[ci];
+          combo.name = (combo.name || '').trim();
+          if (!combo.name) return showToast(`اكتب اسم الطقم رقم ${ci+1}`, 'error');
+          if (comboRows.findIndex(c => c.name === combo.name) !== ci) return showToast(`يوجد طقمان بنفس الاسم "${combo.name}" — غيّر أحدهما`, 'error');
           if (!combo.media.length) return showToast(`الطقم "${combo.name || ci+1}": يحتاج صورة واحدة على الأقل`, 'error');
           if (!combo.parts || !combo.parts.length) return showToast(`الطقم "${combo.name || ci+1}": يجب أن يحتوي على قطعة واحدة على الأقل`, 'error');
           for (let pi = 0; pi < combo.parts.length; pi++) {
@@ -2854,7 +2862,7 @@
         const colors = isSet
           ? comboRows.flatMap(combo => combo.parts.map(part => ({
               name: part.name, hex: part.hex, comboName: combo.name, partLabel: part.label, ...mediaFields(combo),
-              comboAvailableAges: (combo.availableAges || []).filter(a => cleanAges.includes(a))
+              comboAvailableAges: cleanAges.filter(a => (combo.availableAges || []).includes(a))
             })))
           : colorRows.map(c => ({ name: c.name.trim(), hex: c.hex, ...mediaFields(c) }));
         const payload = {
@@ -2897,15 +2905,8 @@
     }
 
     async function refreshProductsAndDashboard() {
-      try {
-        const [products, stats] = await Promise.all([
-          apiJSON('/api/products?include_hidden=1'),
-          apiJSON('/api/stats').catch(() => null)
-        ]);
-        data.products = products;
-        if (stats) data.stats = stats;
-        renderProductsTable(); renderDashboard();
-      } catch (e) { console.warn('refresh failed', e); }
+      await refreshProducts();
+      renderDashboard();
     }
 
     // ============================================================
@@ -2919,34 +2920,72 @@
       imageUploader.value = '';
       imageUploader.click();
     }
-    // يعيد data URI (الصور تُصغّر إلى 1000px)
-    function readMediaFile(file) {
+    const MAX_VIDEO_MB = 50, MAX_IMAGE_MB = 25;
+    function canvasBlob(canvas, type) { return new Promise(resolve => canvas.toBlob(resolve, type, 0.88)); }
+    // يعيد رابط معاينة محلياً (blob:). الصور تُصغّر إلى 1600px، والشفافية (PNG) محفوظة
+    async function prepareFile(file) {
+      const isVideo = file.type.startsWith('video/');
+      if (!isVideo && !file.type.startsWith('image/')) throw new Error('يرجى اختيار صورة أو فيديو صالح');
+      const limit = isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB;
+      if (file.size > limit * 1024 * 1024) throw new Error(`${isVideo ? 'الفيديو كبير' : 'الصورة كبيرة'} (الحد ${limit} ميجا)`);
+      let blob = file;
+      if (!isVideo) {
+        const source = URL.createObjectURL(file), img = new Image();
+        try {
+          await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = source; });
+        } catch (e) { throw new Error('صيغة الصورة غير مدعومة — استعمل JPG أو PNG'); }
+        finally { URL.revokeObjectURL(source); }
+        const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        blob = await canvasBlob(canvas, file.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp') || file;
+      }
+      const url = URL.createObjectURL(blob);
+      pendingFiles.set(url, blob);
+      return url;
+    }
+    function blobToDataUrl(blob) {
       return new Promise((resolve, reject) => {
-        const isImage = file.type.startsWith('image/');
-        const isVideo = file.type.startsWith('video/');
-        if (!isImage && !isVideo) return reject(new Error('يرجى اختيار صورة أو فيديو صالح'));
-        if (file.size > (isVideo ? 10 : 5) * 1024 * 1024) return reject(new Error(isVideo ? 'الفيديو كبير (الحد 10 ميجا)' : 'الصورة كبيرة (الحد 5 ميجا)'));
         const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
         reader.onerror = () => reject(new Error('تعذّرت قراءة الملف'));
-        reader.onload = (ev) => {
-          if (isVideo) return resolve(ev.target.result);
-          const img = new Image();
-          img.onerror = () => reject(new Error('صيغة الصورة غير مدعومة — استعمل JPG أو PNG'));
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            let { width, height } = img;
-            const maxDim = 1000;
-            if (width > maxDim || height > maxDim) {
-              if (width > height) { height = (height / width) * maxDim; width = maxDim; }
-              else { width = (width / height) * maxDim; height = maxDim; }
-            }
-            canvas.width = width; canvas.height = height;
-            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-            resolve(canvas.toDataURL('image/jpeg', 0.88));
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(blob);
+      });
+    }
+    // الرفع مباشرة إلى Cloudinary بتوقيع من السيرفر، لأن Vercel يرفض الطلبات الأكبر من 4.5 ميجا
+    async function uploadFile(localUrl) {
+      const blob = pendingFiles.get(localUrl);
+      let url = '';
+      try {
+        const sign = await apiJSON('/api/upload/sign', { method: 'POST' });
+        const form = new FormData();
+        form.append('file', blob);
+        form.append('folder', sign.folder);
+        form.append('timestamp', sign.timestamp);
+        form.append('api_key', sign.apiKey);
+        form.append('signature', sign.signature);
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${sign.cloudName}/auto/upload`, { method: 'POST', body: form });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error?.message || 'HTTP ' + res.status);
+        url = json.secure_url;
+      } catch (err) {
+        console.warn('direct upload failed:', err);
+        if (blob.size > 3 * 1024 * 1024) throw new Error('تعذّر رفع الملف: ' + err.message);
+        url = (await apiJSON('/api/upload', { method: 'POST', body: JSON.stringify({ file: await blobToDataUrl(blob) }) })).url;
+      }
+      if (!url) throw new Error('تعذّر رفع الملف، حاول من جديد');
+      pendingFiles.delete(localUrl);
+      URL.revokeObjectURL(localUrl);
+      return url;
+    }
+    // للشعار وصور البطاقات: الرفع فوراً، ثم الحفظ بزر الحفظ
+    function uploadForSettings(cb) {
+      triggerImageUpload(async (localUrl) => {
+        showLoading(true);
+        try { cb(await uploadFile(localUrl)); showToast('تم رفع الملف — اضغط حفظ لتأكيده'); }
+        catch (err) { showToast(err.message, 'error'); }
+        finally { showLoading(false); }
       });
     }
     imageUploader.addEventListener('change', async (e) => {
@@ -2955,7 +2994,7 @@
       if (!files.length || !cb) return;
       let added = 0, error = '';
       for (const file of files) {
-        try { cb(await readMediaFile(file)); added++; }
+        try { cb(await prepareFile(file)); added++; }
         catch (err) { error = files.length > 1 ? `${file.name}: ${err.message}` : err.message; }
       }
       if (error) showToast(error, 'error');
@@ -3038,7 +3077,7 @@
 
     function loadSettingsForm() {
       const s = data.settings;
-      ['setStoreName','setAddress','setSearchPlaceholder','setFacebook','setInstagram','setTiktok','setWhatsapp','setTopBarText','setFooterCopyright','setTelegramBotToken','setTelegramChatId','setLogo'].forEach(id => {
+      ['setStoreName','setAddress','setSearchPlaceholder','setFacebook','setInstagram','setTiktok','setWhatsapp','setTopBarText','setFooterCopyright','setShippingInfo','setFaqInfo','setEcotrackToken','setEcotrackDeliveryType','setTelegramBotToken','setTelegramChatId','setLogo'].forEach(id => {
         const key = id.replace('set','');
         const k = key.charAt(0).toLowerCase() + key.slice(1);
         const el = document.getElementById(id);
@@ -3074,47 +3113,44 @@
       renderCategoriesEditor();
     }
 
-    async function persistSettings() {
+    // نرسل ما في هذا القسم فقط، حتى لا يمسح حفظُ قسمٍ ما حُفظ في قسم آخر
+    async function persistSettings(changes) {
       try {
-        const payload = { ...data.settings };
-        ['girlsCard', 'boysCard', 'categoryCards'].forEach(k => {
-          if (payload[k] && typeof payload[k] === 'object') payload[k] = JSON.stringify(payload[k]);
-        });
-        await apiJSON('/api/settings', { method: 'PUT', body: JSON.stringify(payload) });
+        await apiJSON('/api/settings', { method: 'PUT', body: JSON.stringify(changes) });
+        Object.assign(data.settings, changes);
+        renderReadiness();
         return true;
       } catch (err) {
         showToast(err.message || 'فشل حفظ الإعدادات', 'error');
         return false;
       }
     }
+    function fieldValue(id) { return document.getElementById(id).value.trim(); }
 
     async function saveGeneralSettings() {
-      data.settings.storeName = document.getElementById('setStoreName').value.trim() || 'NOVA STORE';
-      // حفظ أرقام الهاتف
-      const cleanedPhones = phoneRows.map(p => String(p || '').trim()).filter(Boolean);
-      if (!cleanedPhones.length) { showToast('أضف رقم هاتف واحد على الأقل', 'error'); return; }
-      data.settings.phones = [...cleanedPhones];
-      data.settings.phone = cleanedPhones[0]; // للتوافق مع الأكواد القديمة
-      data.settings.email = ''; // حذف البريد الإلكتروني
-      data.settings.address = document.getElementById('setAddress').value.trim();
-      data.settings.logo = document.getElementById('setLogo').value.trim();
-      if (await persistSettings()) { applyLogoToSidebar(); showToast('تم حفظ المعلومات ✓'); }
+      const phones = phoneRows.map(p => String(p || '').trim()).filter(Boolean);
+      if (!phones.length) { showToast('أضف رقم هاتف واحد على الأقل', 'error'); return; }
+      const storeName = fieldValue('setStoreName') || 'NOVA STORE';
+      if (await persistSettings({ storeName, phones, phone: phones[0], address: fieldValue('setAddress'), logo: fieldValue('setLogo') })) {
+        applyLogoToSidebar(); showToast('تم حفظ المعلومات ✓');
+      }
     }
     async function saveHeroSettings() {
-      data.settings.searchPlaceholder = document.getElementById('setSearchPlaceholder').value.trim();
-      if (await persistSettings()) showToast('تم الحفظ ✓');
+      if (await persistSettings({ searchPlaceholder: fieldValue('setSearchPlaceholder') })) showToast('تم الحفظ ✓');
     }
     async function saveSocialSettings() {
-      data.settings.facebook = document.getElementById('setFacebook').value.trim() || '#';
-      data.settings.instagram = document.getElementById('setInstagram').value.trim() || '#';
-      data.settings.tiktok = document.getElementById('setTiktok').value.trim() || '#';
-      data.settings.whatsapp = document.getElementById('setWhatsapp').value.trim() || '#';
-      if (await persistSettings()) showToast('تم الحفظ ✓');
+      const digits = fieldValue('setWhatsapp').replace(/[\s+().-]/g, '');
+      if (/^\d+$/.test(digits) && digits.length < 9) { showToast('رقم واتساب غير كامل', 'error'); return; }
+      if (await persistSettings({
+        facebook: fieldValue('setFacebook'), instagram: fieldValue('setInstagram'),
+        tiktok: fieldValue('setTiktok'), whatsapp: fieldValue('setWhatsapp')
+      })) showToast('تم الحفظ ✓');
     }
     async function saveTextSettings() {
-      data.settings.topBarText = document.getElementById('setTopBarText').value.trim();
-      data.settings.footerCopyright = document.getElementById('setFooterCopyright').value.trim();
-      if (await persistSettings()) showToast('تم الحفظ ✓');
+      if (await persistSettings({
+        topBarText: fieldValue('setTopBarText'), footerCopyright: fieldValue('setFooterCopyright'),
+        shippingInfo: fieldValue('setShippingInfo'), faqInfo: fieldValue('setFaqInfo')
+      })) showToast('تم الحفظ ✓');
     }
 
     // ============================================================
@@ -3150,32 +3186,27 @@
       renderExtraChatIds();
     }
 
+    function telegramForm() {
+      return {
+        telegramBotToken: fieldValue('setTelegramBotToken'), telegramChatId: fieldValue('setTelegramChatId'),
+        telegramExtraChatIds: JSON.stringify(extraChatIds.map(id => String(id || '').trim()).filter(Boolean))
+      };
+    }
     async function saveTelegramSettings() {
-      data.settings.telegramBotToken = document.getElementById('setTelegramBotToken').value.trim();
-      data.settings.telegramChatId = document.getElementById('setTelegramChatId').value.trim();
-      const cleaned = extraChatIds.map(s => String(s || '').trim()).filter(Boolean);
-      data.settings.telegramExtraChatIds = JSON.stringify(cleaned);
-      if (await persistSettings()) {
-        const total = cleaned.length + (data.settings.telegramChatId ? 1 : 0);
+      const form = telegramForm();
+      if (await persistSettings(form)) {
+        const total = JSON.parse(form.telegramExtraChatIds).length + (form.telegramChatId ? 1 : 0);
         showToast(`تم حفظ إعدادات تيليجرام ✓ — إجمالي ${total} دردشة`, 'success');
       }
     }
     async function testTelegramConnection() {
-      const token = document.getElementById('setTelegramBotToken').value.trim();
-      const chatId = document.getElementById('setTelegramChatId').value.trim();
-      if (!token || !chatId) { showToast('يرجى إدخال Bot Token و Chat ID الأساسي أولاً', 'error'); return; }
-
-      data.settings.telegramBotToken = token;
-      data.settings.telegramChatId = chatId;
-      const cleaned = extraChatIds.map(s => String(s || '').trim()).filter(Boolean);
-      data.settings.telegramExtraChatIds = JSON.stringify(cleaned);
-
-      const saved = await persistSettings();
-      if (!saved) return;
+      const form = telegramForm();
+      if (!form.telegramBotToken || !form.telegramChatId) { showToast('يرجى إدخال Bot Token و Chat ID الأساسي أولاً', 'error'); return; }
+      if (!await persistSettings(form)) return;
       showLoading(true);
       try {
         const result = await apiJSON('/api/telegram/test', { method: 'POST' });
-        const total = (result && result.chatCount) ? result.chatCount : (1 + cleaned.length);
+        const total = result?.chatCount || 1;
         showToast(`✓ تم إرسال الرسالة التجريبية إلى ${total} دردشة — راجع تيليجرام`, 'success');
       } catch (err) {
         showToast('فشل الاختبار: ' + (err.message || 'خطأ غير معروف'), 'error');
@@ -3234,7 +3265,7 @@
           <div class="img-preview-card" id="${id}PreviewCard">${card.image ? (isVideoUrl(card.image) ? `<video src="${escapeAttr(card.image)}" muted></video>` : `<img src="${escapeAttr(card.image)}" onerror="this.parentElement.innerHTML='<div class=\\'placeholder\\'>فشل التحميل</div>'">`) : '<div class="placeholder">لا يوجد</div>'}</div>
           <div class="img-upload-group" style="margin-bottom:10px;">
             <input type="url" id="${id}Image" value="${escapeAttr(card.image)}" placeholder="رابط" oninput="updateGenderPreview('${id}', this.value)">
-            <button class="upload-btn" onclick="triggerImageUpload((d) => { document.getElementById('${id}Image').value = d; updateGenderPreview('${id}', d); })"><i class="fa-solid fa-upload"></i></button>
+            <button class="upload-btn" onclick="uploadForSettings((d) => { document.getElementById('${id}Image').value = d; updateGenderPreview('${id}', d); })"><i class="fa-solid fa-upload"></i></button>
           </div>
           <div class="fg" style="margin-bottom:8px;"><label>العنوان</label><input type="text" id="${id}Title" value="${escapeAttr(card.title)}"></div>
           <div class="fg"><label>الوصف</label><input type="text" id="${id}Subtitle" value="${escapeAttr(card.subtitle)}"></div>
@@ -3249,9 +3280,8 @@
       else el.innerHTML = `<img src="${escapeAttr(url)}" onerror="this.parentElement.innerHTML='<div class=\\'placeholder\\'>فشل التحميل</div>'">`;
     }
     async function saveGenderSettings() {
-      data.settings.girlsCard = { image: document.getElementById('girlsImage').value.trim(), title: document.getElementById('girlsTitle').value.trim(), subtitle: document.getElementById('girlsSubtitle').value.trim() };
-      data.settings.boysCard = { image: document.getElementById('boysImage').value.trim(), title: document.getElementById('boysTitle').value.trim(), subtitle: document.getElementById('boysSubtitle').value.trim() };
-      if (await persistSettings()) showToast('تم الحفظ ✓');
+      const card = (id) => ({ image: fieldValue(id + 'Image'), title: fieldValue(id + 'Title'), subtitle: fieldValue(id + 'Subtitle') });
+      if (await persistSettings({ girlsCard: card('girls'), boysCard: card('boys') })) showToast('تم الحفظ ✓');
     }
 
     function renderCategoriesEditor() {
@@ -3268,12 +3298,12 @@
         const prev = card.image ? (isVideoUrl(card.image) ? `<video src="${escapeAttr(card.image)}" muted></video>` : `<img src="${escapeAttr(card.image)}" onerror="this.parentElement.innerHTML='<div class=\\'placeholder\\'>فشل التحميل</div>'">`) : '<div class="placeholder">لا يوجد</div>';
         return `<div style="background:var(--bg); padding:16px; border-radius:12px;">
           <h4 style="font-size:0.95rem; margin-bottom:12px; color:var(--text);"><i class="fa-solid fa-${cat.icon}"></i> ${cat.label}</h4>
-          <div style="display:grid; grid-template-columns: 180px 1fr; gap:16px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px;">
             <div>
               <div class="img-preview-card" id="cat${cat.key}PreviewCard">${prev}</div>
               <div class="img-upload-group">
                 <input type="url" id="cat${cat.key}Image" value="${escapeAttr(card.image)}" placeholder="URL" oninput="updateCatPreview('${cat.key}', this.value)">
-                <button class="upload-btn" onclick="triggerImageUpload((d) => { document.getElementById('cat${cat.key}Image').value = d; updateCatPreview('${cat.key}', d); })"><i class="fa-solid fa-upload"></i></button>
+                <button class="upload-btn" onclick="uploadForSettings((d) => { document.getElementById('cat${cat.key}Image').value = d; updateCatPreview('${cat.key}', d); })"><i class="fa-solid fa-upload"></i></button>
               </div>
             </div>
             <div>
@@ -3292,27 +3322,25 @@
       else el.innerHTML = `<img src="${escapeAttr(url)}" onerror="this.parentElement.innerHTML='<div class=\\'placeholder\\'>فشل التحميل</div>'">`;
     }
     async function saveCategorySettings() {
-      const keys = ['winter','summer','shoes','accessories','babies'];
-      keys.forEach(k => {
-        data.settings.categoryCards[k] = {
-          image: document.getElementById(`cat${k}Image`).value.trim(),
-          title: document.getElementById(`cat${k}Title`).value.trim(),
-          subtitle: document.getElementById(`cat${k}Subtitle`).value.trim()
-        };
+      const categoryCards = { ...data.settings.categoryCards };
+      ['winter', 'summer', 'shoes', 'accessories', 'babies'].forEach(k => {
+        categoryCards[k] = { image: fieldValue(`cat${k}Image`), title: fieldValue(`cat${k}Title`), subtitle: fieldValue(`cat${k}Subtitle`) };
       });
-      if (await persistSettings()) showToast('تم الحفظ ✓');
+      if (await persistSettings({ categoryCards })) showToast('تم الحفظ ✓');
     }
 
     async function exportData() {
       try {
         showLoading(true);
-        await loadAllData();
-        const backup = { version: 6, exportedAt: new Date().toISOString(), products: data.products, settings: data.settings, theme: data.theme, delivery: data.delivery, orders: data.orders };
+        await Promise.all([loadAllData(), loadDeliveryAll()]);
+        // المفاتيح السرية لا تدخل في الملف
+        const { telegramBotToken, ecotrackToken, ...settings } = data.settings;
+        const backup = { version: 7, exportedAt: new Date().toISOString(), products: data.products, settings, theme: data.theme, delivery: deliveryAllCache.byWilaya, orders: data.orders };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `babyshop-backup-${new Date().toISOString().slice(0,10)}.json`;
+        a.download = `nova-store-backup-${new Date().toISOString().slice(0,10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
         showToast('تم التصدير ✓');
@@ -3328,21 +3356,14 @@
       const role = currentUser.role;
       if (role === 'admin') return true;
       if (role === 'staff' || role === 'manager') {
-        return ['dashboard', 'products', 'orders', 'delivery', 'theme', 'settings'].includes(view);
+        return ['dashboard', 'products', 'orders', 'delivery'].includes(view);
       }
       return false;
     }
     function applyPermissions() {
       const role = currentUser?.role;
-      const isAdmin = role === 'admin';
-      document.querySelectorAll('.nav-item').forEach(btn => {
-        const view = btn.dataset.view;
-        if (view === 'users' || view === 'trash' || view === 'backups') {
-          btn.style.display = isAdmin ? 'flex' : 'none';
-          return;
-        }
-        btn.style.display = canAccess(view) ? 'flex' : 'none';
-      });
+      document.querySelectorAll('.nav-item').forEach(btn => { btn.style.display = canAccess(btn.dataset.view) ? 'flex' : 'none'; });
+      document.querySelectorAll('.admin-only').forEach(el => { el.style.display = role === 'admin' ? '' : 'none'; });
     }
 
     // ============================================================
@@ -3367,7 +3388,7 @@
         <th>اسم المستخدم</th><th>الاسم الكامل</th><th>الدور</th><th>الحالة</th><th>آخر دخول</th><th>إجراءات</th>
       </tr></thead><tbody>${usersCache.map(u => {
         const isActive = Number(u.is_active) === 1;
-        const lastLogin = u.last_login_at ? new Date(u.last_login_at).toLocaleString('ar-DZ') : 'لم يدخل بعد';
+        const lastLogin = u.last_login_at ? formatDate(u.last_login_at) : 'لم يدخل بعد';
         const role = normalizeRole(u.role);
         return `<tr>
           <td style="font-weight:700;">${escapeHtml(u.username)}</td>
@@ -3430,6 +3451,7 @@
           await apiJSON(`/api/users/${idVal}`, { method: 'PUT', body: JSON.stringify(payload) });
         } else {
           if (!username || !password) throw new Error('اسم المستخدم وكلمة المرور مطلوبان');
+          if (password.length < 8) throw new Error('كلمة المرور قصيرة (8 أحرف على الأقل)');
           await apiJSON('/api/users', { method: 'POST', body: JSON.stringify({ username, password, role, full_name: full_name || null, email: email || null }) });
         }
         await loadUsers();
@@ -3439,7 +3461,7 @@
       finally { btn.disabled = false; }
     }
     async function deleteUser(id) {
-      if (!confirm('حذف هذا المستخدم نهائياً؟')) return;
+      if (!confirm('حذف هذا المستخدم؟ سينتقل إلى سلة المحذوفات.')) return;
       try {
         await apiJSON(`/api/users/${id}`, { method: 'DELETE' });
         await loadUsers();
@@ -3489,45 +3511,56 @@
         deliveryAllCache = deliveryData || { byWilaya: {} };
         wilayasCache = wilayas || [];
         renderDeliveryTable();
+        renderReadiness();
       } catch (e) { showToast(e.message, 'error'); }
     }
     function renderDeliveryTable() {
-      const search = (document.getElementById('deliverySearch').value || '').trim().toLowerCase();
-      const body = document.getElementById('deliveryTableBody');
-      const filtered = search ? wilayasCache.filter(w => w.name.toLowerCase().includes(search)) : wilayasCache;
-      body.innerHTML = filtered.map(w => {
-        const prices = (deliveryAllCache.byWilaya && deliveryAllCache.byWilaya[w.name]) || {};
-        return `<tr>
+      const cell = (w, type) => {
+        const price = deliveryAllCache.byWilaya?.[w.name]?.[type];
+        return `<td><input type="number" min="0" placeholder="غير متاح" value="${price > 0 ? price : ''}" oninput="this.closest('tr').classList.add('edited')" data-type="${type}" aria-label="${type === 'home' ? 'المنزل' : 'الوكالة'} — ${escapeAttr(w.name)}"></td>`;
+      };
+      document.getElementById('deliveryTableBody').innerHTML = wilayasCache.map(w => `<tr data-wilaya="${escapeAttr(w.name)}">
           <td style="font-weight:700; color:var(--text-gray);">${w.code}</td>
           <td style="font-weight:700;">${escapeHtml(w.name)}</td>
-          <td><input type="number" min="0" placeholder="0" value="${prices.home ?? ''}" oninput="this.closest('tr').classList.add('edited')" data-wilaya="${escapeAttr(w.name)}" data-type="home"></td>
-          <td><input type="number" min="0" placeholder="0" value="${prices.agency ?? ''}" oninput="this.closest('tr').classList.add('edited')" data-wilaya="${escapeAttr(w.name)}" data-type="agency"></td>
-        </tr>`;
-      }).join('');
+          ${cell(w, 'home')}${cell(w, 'agency')}
+        </tr>`).join('');
+      filterDeliveryTable();
     }
-    function filterDeliveryTable() { renderDeliveryTable(); }
+    // البحث يخفي الصفوف فقط، فلا تضيع الأسعار التي كُتبت ولم تُحفظ
+    function filterDeliveryTable() {
+      const query = document.getElementById('deliverySearch').value;
+      document.querySelectorAll('#deliveryTableBody tr').forEach(tr => { tr.style.display = matchesSearch(query, [tr.dataset.wilaya]) ? '' : 'none'; });
+    }
+    function quickFillDelivery(all) {
+      const values = { home: fieldValue('fillHome'), agency: fieldValue('fillAgency') };
+      if (!values.home && !values.agency) { showToast('اكتب السعر أولاً', 'error'); return; }
+      if (all && !confirm('سيُستبدل السعر في كل الولايات. متابعة؟')) return;
+      document.querySelectorAll('#deliveryTableBody input').forEach(input => {
+        const value = values[input.dataset.type];
+        if (!value || (!all && input.value)) return;
+        input.value = value;
+        input.closest('tr').classList.add('edited');
+      });
+      showToast('تمت التعبئة — اضغط "حفظ جميع التغييرات"', 'info');
+    }
     async function saveAllDelivery(ev) {
-      const btn = ev.target.closest('button');
+      const rows = [...document.querySelectorAll('#deliveryTableBody tr.edited')];
+      if (!rows.length) { showToast('لا توجد تغييرات لحفظها', 'info'); return; }
+      const changes = {};
+      for (const tr of rows) {
+        const [home, agency] = ['home', 'agency'].map(type => tr.querySelector(`[data-type="${type}"]`));
+        if (!home.validity.valid || !agency.validity.valid) { showToast(`سعر غير صالح في ولاية ${tr.dataset.wilaya}`, 'error'); return; }
+        changes[tr.dataset.wilaya] = { home: Number(home.value), agency: Number(agency.value) };
+      }
+      const btn = ev.target.closest('button'), label = btn.innerHTML;
       btn.disabled = true;
-      const orig = btn.innerHTML;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جارٍ الحفظ...';
       try {
-        const changes = {};
-        document.querySelectorAll('.delivery-wilaya-table input[data-wilaya]').forEach(input => {
-          const w = input.dataset.wilaya;
-          const type = input.dataset.type;
-          const val = input.value.trim();
-          if (!changes[w]) changes[w] = {};
-          changes[w][type] = val === '' ? 0 : Number(val);
-        });
-        for (const [wilaya, prices] of Object.entries(changes)) {
-          if (Object.keys(prices).length === 0) continue;
-          await apiJSON(`/api/delivery/wilaya/${encodeURIComponent(wilaya)}`, { method: 'PUT', body: JSON.stringify(prices) });
-        }
+        await apiJSON('/api/delivery', { method: 'PUT', body: JSON.stringify({ changes }) });
         await loadDeliveryAll();
-        showToast('تم حفظ جميع الأسعار ✓');
+        showToast(`تم حفظ أسعار ${rows.length} ولاية ✓`);
       } catch (err) { showToast(err.message, 'error'); }
-      finally { btn.disabled = false; btn.innerHTML = orig; }
+      finally { btn.disabled = false; btn.innerHTML = label; }
     }
 
     // ============================================================
@@ -3543,8 +3576,10 @@
       if (isSet) renderCombosRows();
     }
     function addCombo() {
+      let nextNumber = comboRows.length + 1;
+      while (comboRows.some(c => c.name === `طقم ${nextNumber}`)) nextNumber++;
       comboRows.push({
-        name: `طقم ${comboRows.length + 1}`,
+        name: `طقم ${nextNumber}`,
         media: [],
         parts: [{ label: 'قميص', name: '', hex: '#cccccc' }],
         availableAges: ageRows.filter(a => a && a.trim())
@@ -3645,7 +3680,7 @@
                 const isAvailable = Array.isArray(combo.availableAges) && combo.availableAges.includes(age);
                 return `<label style="display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:24px;background:${isAvailable ? 'var(--card-bg)' : 'var(--bg)'};border:1.5px solid ${isAvailable ? 'var(--success)' : 'var(--border)'};cursor:pointer;font-size:.82rem;font-weight:700;opacity:${isAvailable ? 1 : 0.65};transition:all .2s;user-select:none;">
                   <input type="checkbox" ${isAvailable ? 'checked' : ''}
-                         onchange="toggleComboAge(${ci}, '${escapeAttr(age)}', this.checked, this.closest('label'))"
+                         data-age="${escapeAttr(age)}" onchange="toggleComboAge(${ci}, this.dataset.age, this.checked, this.closest('label'))"
                          style="width:16px;height:16px;cursor:pointer;accent-color:var(--success);">
                   <span style="${!isAvailable ? 'text-decoration:line-through;' : ''}">${escapeHtml(age)}</span>
                 </label>`;
@@ -3702,6 +3737,7 @@
       try {
         const result = await apiJSON(`/api/trash/${id}/restore`, { method: 'POST' });
         await loadAllData();
+        loadSettingsForm(); loadThemeForm(); applyThemeToAdmin();
         renderDashboard(); renderProductsTable(); renderOrdersView();
         await loadTrash();
         showToast(result.message || 'تمت الاستعادة ✓', 'success');
@@ -3723,6 +3759,47 @@
         await loadTrash();
         showToast('تم تفريغ السلة', 'info');
       } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    // ============================================================
+    // ERROR LOGS
+    // ============================================================
+    const ERROR_TYPES = { 'ecotrack-push': 'إرسال إلى Ecotrack', 'ecotrack-test': 'اختبار Ecotrack', 'create-order': 'إنشاء طلب', 'product-save': 'حفظ منتج', login: 'تسجيل دخول', general: 'عام' };
+    let errorSearchTimer = null;
+    function debouncedSearchErrors() {
+      clearTimeout(errorSearchTimer);
+      errorSearchTimer = setTimeout(loadErrorLogs, 350);
+    }
+    async function loadErrorLogs() {
+      try {
+        const type = document.getElementById('errorTypeFilter').value, search = fieldValue('errorSearchInput');
+        const [logs, stats] = await Promise.all([
+          apiJSON(`/api/error-logs?type=${encodeURIComponent(type)}&search=${encodeURIComponent(search)}`),
+          apiJSON('/api/error-logs/stats')
+        ]);
+        const badge = document.getElementById('errorsBadge');
+        badge.textContent = stats.last24h;
+        badge.style.display = stats.last24h ? 'inline-block' : 'none';
+        document.getElementById('errorStatsBox').innerHTML = [['إجمالي الأخطاء', stats.total], ['آخر 24 ساعة', stats.last24h]]
+          .map(([label, value]) => `<div class="stat-card"><div class="stat-info"><h3>${value}</h3><p>${label}</p></div></div>`).join('');
+        document.getElementById('errorLogsTableWrap').innerHTML = logs.length
+          ? `<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الرسالة</th><th>المستخدم</th><th></th></tr></thead><tbody>${logs.map(l => `<tr>
+              <td style="font-size:.8rem;white-space:nowrap;">${formatDate(l.created_at)}</td>
+              <td style="white-space:nowrap;">${escapeHtml(ERROR_TYPES[l.error_type] || l.error_type)}</td>
+              <td style="min-width:240px;"><details><summary style="cursor:pointer;">${escapeHtml(l.error_message)}</summary><pre style="direction:ltr;text-align:left;font-size:.7rem;white-space:pre-wrap;word-break:break-word;max-width:640px;">${escapeHtml([l.method, l.endpoint].filter(Boolean).join(' '))}\n${escapeHtml(l.request_body)}</pre></details></td>
+              <td>${escapeHtml(l.user_username || 'زائر')}</td>
+              <td><button class="icon-btn icon-btn-del" onclick="deleteErrorLog(${l.id})" title="حذف"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('')}</tbody></table>`
+          : '<div class="empty-state"><i class="fa-solid fa-circle-check"></i><p>لا توجد أخطاء مسجّلة ✓</p></div>';
+      } catch (e) { showToast(e.message, 'error'); }
+    }
+    async function deleteErrorLog(id) {
+      try { await apiJSON(`/api/error-logs/${id}`, { method: 'DELETE' }); await loadErrorLogs(); }
+      catch (e) { showToast(e.message, 'error'); }
+    }
+    async function clearErrorLogs() {
+      if (!confirm('تفريغ سجل الأخطاء بالكامل؟ لا يمكن التراجع!')) return;
+      try { await apiJSON('/api/error-logs', { method: 'DELETE' }); await loadErrorLogs(); showToast('تم تفريغ السجل', 'info'); }
+      catch (e) { showToast(e.message, 'error'); }
     }
 
     // ============================================================
@@ -3773,7 +3850,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `babyshop-backup-${id}-${new Date().toISOString().slice(0,10)}.json`;
+        a.download = `nova-store-backup-${id}-${new Date().toISOString().slice(0,10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
         showToast('تم تحميل الملف ✓', 'success');
@@ -3788,7 +3865,7 @@
         applyThemeToAdmin();
         loadThemeForm();
         loadSettingsForm();
-        applyLogoToSidebar();
+        await loadDeliveryAll();
         renderDashboard();
         await loadBackups();
         showToast(res.message || 'تمت الاستعادة ✓', 'success');
@@ -3825,11 +3902,11 @@
         if (currentUser?.role === 'admin') {
           loadUsers().catch(() => {});
           loadTrash().catch(() => {});
-          loadBackups().catch(() => {});
+          loadErrorLogs();
         }
         loadDeliveryAll().catch(() => {});
       } catch (err) {
-        if (authToken) showToast(err.message || 'فشل تحميل البيانات', 'error');
+        if (authToken) showToast((err.message || 'فشل تحميل البيانات') + ' — أعد تحميل الصفحة', 'error');
       } finally { showLoading(false); }
     }
 
@@ -3847,225 +3924,31 @@
       }
     });
 
-    (async function startup() {
-      if (isAuthed()) { hideLoginOverlay(); await initAdmin(); }
-      else {
-        const needsSetup = await checkSetupNeeded();
-        if (needsSetup) showSetupForm();
-        else showLoginForm();
-      }
-    })();
-       // =========================================================================
-    // ECOTRACK INTEGRATION v2.0
-    // + عرض نوع التوصيل + فلترة + نافذة تأكيد مع اختيار النوع
-    // =========================================================================
+    // ============================================================
+    // ECOTRACK
+    // ============================================================
     (function() {
       'use strict';
-      var MOUNT = 'ordersTableWrap';
-
-      function extractOrderId(row) {
-        if (row.dataset.orderId) return row.dataset.orderId;
-        if (row.dataset.id) return row.dataset.id;
-        var clickables = row.querySelectorAll('[onclick]');
-        for (var i = 0; i < clickables.length; i++) {
-          var oc = clickables[i].getAttribute('onclick') || '';
-          var m = oc.match(/\(\s*['"]([^'"]{4,})['"]/);
-          if (m && !['this','event','true','false'].includes(m[1])) return m[1];
-        }
-        var badge = row.querySelector('.short-id-badge');
-        if (badge) {
-          var bm = badge.textContent.trim().match(/ORD-(\d+)/);
-          if (bm && typeof data !== 'undefined' && data.orders) {
-            var num = parseInt(bm[1], 10);
-            var sorted = [].concat(data.orders).sort(function(a, b) {
-              var ta = new Date(a.createdAt || 0).getTime();
-              var tb = new Date(b.createdAt || 0).getTime();
-              if (ta !== tb) return ta - tb;
-              return String(a.orderId).localeCompare(String(b.orderId));
-            });
-            if (sorted[num - 1] && sorted[num - 1].orderId) return sorted[num - 1].orderId;
-          }
-        }
-        return '';
-      }
-
-      function getOrderDeliveryMethod(orderId) {
-        if (typeof data === 'undefined' || !data.orders) return 'home';
-        var order = data.orders.find(function(o) { return o.orderId === orderId; });
-        return order ? (order.deliveryMethod || 'home') : 'home';
-      }
-
-      function injectUI() {
-        var wrap = document.getElementById(MOUNT);
-        if (!wrap) return;
-        var table = wrap.querySelector('table');
-        if (!table) return;
-
-        var thead = table.querySelector('thead tr');
-        if (thead) {
-          if (!thead.querySelector('#ecotrackSelectAll')) {
-            var th = document.createElement('th');
-            th.style.cssText = 'width:40px;text-align:center;';
-            th.innerHTML = '<input type="checkbox" id="ecotrackSelectAll" title="تحديد الكل" style="width:18px;height:18px;cursor:pointer;accent-color:var(--primary);">';
-            thead.insertBefore(th, thead.firstChild);
-            th.querySelector('input').addEventListener('change', function() {
-              var cbs = document.querySelectorAll('.ecotrack-cb:not(:disabled)');
-              for (var i = 0; i < cbs.length; i++) {
-                var row = cbs[i].closest('tr');
-                if (row && row.style.display !== 'none') cbs[i].checked = this.checked;
-              }
-            });
-          }
-          if (!thead.querySelector('.ecotrack-delivery-th')) {
-            var thD = document.createElement('th');
-            thD.className = 'ecotrack-delivery-th';
-            thD.textContent = 'نوع التوصيل';
-            thD.style.cssText = 'width:110px;text-align:center;';
-            var lastTh = thead.lastElementChild;
-            if (lastTh && thead.children.length > 1) thead.insertBefore(thD, lastTh);
-            else thead.appendChild(thD);
-          }
-        }
-
-        var rows = table.querySelectorAll('tbody tr');
-        for (var r = 0; r < rows.length; r++) {
-          var row = rows[r];
-          if (!row.querySelector('.ecotrack-cb')) {
-            var isConfirmed = !!row.querySelector('.status-confirmed');
-            var orderId = extractOrderId(row);
-            var td = document.createElement('td');
-            td.style.cssText = 'text-align:center;';
-            var cb = document.createElement('input');
-            cb.type = 'checkbox';
-            cb.className = 'ecotrack-cb';
-            cb.style.cssText = 'width:18px;height:18px;cursor:pointer;accent-color:var(--primary);';
-            if (!isConfirmed) cb.disabled = true;
-            cb.dataset.orderId = orderId;
-            cb.title = isConfirmed ? 'تحديد الطلب' : 'يمكن تحديد الطلبات المؤكدة فقط';
-            cb.addEventListener('change', updateSelectAllState);
-            td.appendChild(cb);
-            row.insertBefore(td, row.firstChild);
-          }
-          if (!row.querySelector('.ecotrack-delivery-td')) {
-            var oid = extractOrderId(row);
-            var method = getOrderDeliveryMethod(oid);
-            var tdD = document.createElement('td');
-            tdD.className = 'ecotrack-delivery-td';
-            tdD.style.cssText = 'text-align:center;';
-            tdD.innerHTML = method === 'agency'
-              ? '<span class="ecotrack-delivery-badge agency">📦 وكالة</span>'
-              : '<span class="ecotrack-delivery-badge home">🏠 منزل</span>';
-            var lastTd = row.lastElementChild;
-            if (lastTd && row.children.length > 1) row.insertBefore(tdD, lastTd);
-            else row.appendChild(tdD);
-          }
-        }
-        updateSelectAllState();
-      }
-
-      function injectDeliveryFilter() {
-        var filterBar = document.querySelector('.orders-filter-bar');
-        if (!filterBar) return;
-        if (filterBar.querySelector('#ecotrackDeliveryFilter')) return;
-        var filterDiv = document.createElement('div');
-        filterDiv.className = 'orders-status-filter';
-        filterDiv.innerHTML = '<select id="ecotrackDeliveryFilter" onchange="ecotrackApplyDeliveryFilter()">' +
-          '<option value="all">🚚 جميع طرق التوصيل</option>' +
-          '<option value="home">🏠 التوصيل للمنزل</option>' +
-          '<option value="agency">📦 التوصيل للوكالة</option>' +
-          '</select>';
-        filterBar.appendChild(filterDiv);
-      }
-
-      window.ecotrackApplyDeliveryFilter = function() {
-        var filter = document.getElementById('ecotrackDeliveryFilter');
-        if (!filter) return;
-        var value = filter.value || 'all';
-        var wrap = document.getElementById(MOUNT);
-        if (!wrap) return;
-        var rows = wrap.querySelectorAll('tbody tr');
-        for (var i = 0; i < rows.length; i++) {
-          var row = rows[i];
-          var oid = extractOrderId(row);
-          var method = getOrderDeliveryMethod(oid);
-          var show = true;
-          if (value === 'home') show = (method !== 'agency');
-          else if (value === 'agency') show = (method === 'agency');
-          row.style.display = show ? '' : 'none';
-        }
-        var cbs = document.querySelectorAll('.ecotrack-cb');
-        for (var j = 0; j < cbs.length; j++) {
-          var cbRow = cbs[j].closest('tr');
-          if (cbRow && cbRow.style.display === 'none') cbs[j].checked = false;
-        }
-        updateSelectAllState();
+      window.toggleOrderSelection = function(orderId, checked) {
+        if (checked) selectedOrders.add(orderId); else selectedOrders.delete(orderId);
+        renderOrdersView();
       };
-
-      function updateSelectAllState() {
-        var all = document.querySelectorAll('.ecotrack-cb:not(:disabled)');
-        var visibleAll = 0, visibleChecked = 0;
-        for (var i = 0; i < all.length; i++) {
-          var row = all[i].closest('tr');
-          if (row && row.style.display !== 'none') {
-            visibleAll++;
-            if (all[i].checked) visibleChecked++;
-          }
-        }
-        var master = document.getElementById('ecotrackSelectAll');
-        if (master) master.checked = visibleAll > 0 && visibleAll === visibleChecked;
-      }
-
-      function initObserver() {
-        var wrap = document.getElementById(MOUNT);
-        if (!wrap) { setTimeout(initObserver, 500); return; }
-        var obs = new MutationObserver(function() {
-          injectUI();
-          injectDeliveryFilter();
-          var filter = document.getElementById('ecotrackDeliveryFilter');
-          if (filter && filter.value !== 'all') window.ecotrackApplyDeliveryFilter();
-        });
-        obs.observe(wrap, { childList: true, subtree: true });
-        var filterBar = document.querySelector('.orders-filter-bar');
-        if (filterBar) {
-          var obs2 = new MutationObserver(function() { injectDeliveryFilter(); });
-          obs2.observe(filterBar, { childList: true, subtree: true });
-        }
-        injectUI();
-        injectDeliveryFilter();
-      }
-
       window.ecotrackSelectAllConfirmed = function() {
-        var all = document.querySelectorAll('.ecotrack-cb:not(:disabled)');
-        var visible = [];
-        for (var i = 0; i < all.length; i++) {
-          var row = all[i].closest('tr');
-          if (row && row.style.display !== 'none') visible.push(all[i]);
-        }
-        if (!visible.length) { showToast('لا توجد طلبات مؤكدة لتحديدها', 'info'); return; }
-        var allChecked = visible.every(function(cb) { return cb.checked; });
-        visible.forEach(function(cb) { cb.checked = !allChecked; });
-        var master = document.getElementById('ecotrackSelectAll');
-        if (master) master.checked = !allChecked;
-        showToast(allChecked ? 'أُلغي التحديد' : 'تم تحديد ' + visible.length + ' طلب', 'info');
+        const confirmed = filteredOrders().filter(o => o.status === 'confirmed');
+        if (!confirmed.length) { showToast('لا توجد طلبات مؤكدة لتحديدها', 'info'); return; }
+        const all = confirmed.every(o => selectedOrders.has(o.orderId));
+        confirmed.forEach(o => { if (all) selectedOrders.delete(o.orderId); else selectedOrders.add(o.orderId); });
+        renderOrdersView();
+        showToast(all ? 'أُلغي التحديد' : `تم تحديد ${confirmed.length} طلب`, 'info');
       };
 
       window.ecotrackPushSelected = function() {
-        var ids = [];
-        var checked = document.querySelectorAll('.ecotrack-cb:checked');
-        for (var i = 0; i < checked.length; i++) {
-          var row = checked[i].closest('tr');
-          if (row && row.style.display !== 'none' && checked[i].dataset.orderId) {
-            ids.push(checked[i].dataset.orderId);
-          }
-        }
-        if (!ids.length) { showToast('لم تحدد أي طلب', 'error'); return; }
-
-        var homeCount = 0, agencyCount = 0;
-        for (var j = 0; j < ids.length; j++) {
-          var method = getOrderDeliveryMethod(ids[j]);
-          if (method === 'agency') agencyCount++;
-          else homeCount++;
-        }
+        // المحدد والظاهر حالياً فقط، حتى لا يُرسل طلب أخفته الفلترة
+        const chosen = filteredOrders().filter(o => o.status === 'confirmed' && selectedOrders.has(o.orderId));
+        const ids = chosen.map(o => o.orderId);
+        if (!ids.length) { showToast('حدد طلباً مؤكداً واحداً على الأقل', 'error'); return; }
+        const agencyCount = chosen.filter(o => o.deliveryMethod === 'agency').length;
+        const homeCount = ids.length - agencyCount;
 
         var currentDefault = 'home';
         if (typeof data !== 'undefined' && data.settings && data.settings.ecotrackDeliveryType) {
@@ -4095,7 +3978,7 @@
                 '</div>' +
               '</div>' +
               '<div class="fg">' +
-                '<label style="font-size:.92rem; font-weight:800; color:var(--text); margin-bottom:10px; display:block;"><i class="fa-solid fa-box" style="color:var(--secondary);"></i> نوع التوصيل الافتراضي (للطلبات المنزلية)</label>' +
+                '<label style="font-size:.92rem; font-weight:800; color:var(--text); margin-bottom:10px; display:block;"><i class="fa-solid fa-box" style="color:var(--secondary);"></i> طلبات "إلى المنزل" تُرسل كـ</label>' +
                 '<div style="font-size:.78rem; color:var(--text-gray); margin-bottom:12px; padding:10px 12px; background:rgba(243,156,18,.08); border-radius:8px; border-right:3px solid var(--warning); line-height:1.8;">' +
                   '<i class="fa-solid fa-circle-info" style="color:var(--warning);"></i> يُطبَّق فقط على الطلبات التي اختار فيها الزبون "منزل". طلبات "الوكالة" تُرسل دائماً كـ "وكالة".' +
                 '</div>' +
@@ -4136,28 +4019,14 @@
             body: JSON.stringify({ orderIds: ids, deliveryType: deliveryType })
           });
           window.ecotrackClosePushModal();
-          if (res.success) {
-            showToast('✓ تم إنشاء ' + res.created + ' شحنة' + (res.failed ? ' (فشل ' + res.failed + ')' : ''), 'success');
-            if (res.errors && res.errors.length) {
-              setTimeout(function() {
-                var msg = res.errors.map(function(e) { return '• ' + e.orderId + ': ' + e.error; }).join('\n');
-                alert('تفاصيل الأخطاء:\n\n' + msg);
-              }, 400);
-            }
-            try {
-              await apiJSON('/api/settings', {
-                method: 'POST',
-                body: JSON.stringify({ ecotrackDeliveryType: deliveryType })
-              });
-              if (typeof data !== 'undefined' && data.settings) data.settings.ecotrackDeliveryType = deliveryType;
-            } catch(e) {}
-            try {
-              if (typeof loadAllData === 'function') await loadAllData();
-              if (typeof renderOrdersView === 'function') renderOrdersView();
-            } catch(e) {}
-          } else {
-            showToast(res.message || 'فشل الإرسال', 'error');
+          showToast(res.created ? `تم إنشاء ${res.created} شحنة${res.failed ? ` (فشل ${res.failed})` : ''}` : 'لم تُرسل أي شحنة', res.created ? 'success' : 'error');
+          ids.forEach(id => selectedOrders.delete(id));
+          if (res.errors?.length) {
+            const lines = res.errors.map(e => `• ${e.displayId || e.orderId}: ${e.error}`).join('\n');
+            setTimeout(() => alert('طلبات لم تُرسل:\n\n' + lines), 400);
           }
+          await refreshOrders();
+          renderOrdersView();
         } catch (err) {
           showToast('فشل الإرسال: ' + err.message, 'error');
         } finally {
@@ -4167,20 +4036,9 @@
       };
 
       window.ecotrackSaveSettings = async function() {
-        var token = document.getElementById('setEcotrackToken').value.trim();
-        var fromWilaya = document.getElementById('setEcotrackFromWilaya').value || '16';
-        var deliveryType = document.getElementById('setEcotrackDeliveryType').value || 'home';
+        const token = fieldValue('setEcotrackToken');
         if (!token) { showToast('يرجى إدخال API Token', 'error'); return; }
-        showLoading(true);
-        try {
-          await apiJSON('/api/settings', {
-            method: 'POST',
-            body: JSON.stringify({   ecotrackToken: token,   ecotrackFromWilaya: fromWilaya,   ecotrackDeliveryType: deliveryType,   ecotrackStopDeskId: (document.getElementById('setEcotrackStopDeskId')?.value || '').trim() })
-          });
-          showToast('تم حفظ الإعدادات ✓', 'success');
-        } catch(e) {
-          showToast('فشل الحفظ: ' + e.message, 'error');
-        } finally { showLoading(false); }
+        if (await persistSettings({ ecotrackToken: token, ecotrackDeliveryType: document.getElementById('setEcotrackDeliveryType').value })) showToast('تم حفظ الإعدادات ✓');
       };
 
       window.ecotrackTestConnection = async function() {
@@ -4198,26 +4056,12 @@
         } finally { showLoading(false); }
       };
 
-      window.ecotrackLoadSettings = async function() {
-        try {
-          var s = await apiJSON('/api/settings');
-          document.getElementById('setEcotrackToken').value = s.ecotrackToken || '';
-          document.getElementById('setEcotrackFromWilaya').value = s.ecotrackFromWilaya || '16';
-          document.getElementById('setEcotrackDeliveryType').value = s.ecotrackDeliveryType || 'home';
-          document.getElementById('setEcotrackStopDeskId').value = s.ecotrackStopDeskId || '';
-        } catch(e) {}
-      };
+    })();
 
-      document.addEventListener('click', function(e) {
-        var btn = e.target.closest('.tab-btn[data-tab="ecotrack"]');
-        if (btn) setTimeout(window.ecotrackLoadSettings, 200);
-      });
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initObserver);
-      } else {
-        initObserver();
-      }
+    (async function startup() {
+      if (isAuthed()) { hideLoginOverlay(); await initAdmin(); }
+      else if (await checkSetupNeeded()) showSetupForm();
+      else showLoginForm();
     })();
   </script>
 </body>
