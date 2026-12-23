@@ -1439,14 +1439,19 @@ function buildProduct(product, colorRows, imagesOf, ageRows, detailRows) {
   const flatColors = colorRows.map(c => {
     const imgs = imagesOf.get(c.id) || [];
     const images = imgs.map(r => r.media_url);
-    let comboAvailableAges = [];
+    // الطقم: قائمة أعماره المتوفرة ["سنتان"]. اللون العادي: { soldOut: [...] } أي الأعمار التي انتهت منه
+    let comboAvailableAges = [], soldAges = [];
     if (c.combo_available_ages) {
-      try { comboAvailableAges = JSON.parse(c.combo_available_ages); } catch (e) { comboAvailableAges = []; }
+      try {
+        const saved = JSON.parse(c.combo_available_ages);
+        if (Array.isArray(saved)) comboAvailableAges = saved;
+        else if (Array.isArray(saved?.soldOut)) soldAges = saved.soldOut;
+      } catch (e) { /* قيمة تالفة: كل الأعمار متوفرة */ }
     }
     return {
       id: c.id, name: c.name, hex: c.hex,
       comboName: c.combo_name || null, partLabel: c.part_label || null,
-      comboAvailableAges,
+      comboAvailableAges, soldAges,
       image: images[0] || '',
       images: images.length ? images : [''],
       imagePoses: imgs.map(r => r.pose || '')
@@ -1521,8 +1526,9 @@ async function saveProductRelations(productId, colors, ages, details) {
   let ci = 0;
   for (const c of (Array.isArray(colors) ? colors : [])) {
     if (!c || !c.name) continue;
-    const comboAgesJson = Array.isArray(c.comboAvailableAges) && c.comboAvailableAges.length
-      ? JSON.stringify(c.comboAvailableAges) : null;
+    const soldAges = !c.comboName && Array.isArray(c.soldAges) ? c.soldAges.map(a => String(a).trim()).filter(Boolean) : [];
+    const comboAgesJson = Array.isArray(c.comboAvailableAges) && c.comboAvailableAges.length ? JSON.stringify(c.comboAvailableAges)
+      : soldAges.length ? JSON.stringify({ soldOut: soldAges }) : null;
     statements.push({
       sql: 'INSERT INTO product_colors (product_id, name, hex, combo_name, part_label, combo_available_ages, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
       args: [productId, c.name, c.hex || '#cccccc', c.comboName || null, c.partLabel || null, comboAgesJson, ci]
@@ -1710,8 +1716,9 @@ function resolveCartItem(it, product) {
   if (!option) throw outdated(`اللون الذي اخترته من "${product.name}" لم يعد متوفراً — اختره من جديد`);
 
   const age = String(it.age ?? '');
-  const ages = product.isSet && option.availableAges.length ? option.availableAges : product.ages;
-  if (ages.length && !ages.includes(age)) throw outdated(`العمر الذي اخترته من "${product.name}" لم يعد متوفراً — اختره من جديد`);
+  const ages = !product.isSet ? product.ages.filter(a => !option.soldAges.includes(a))
+    : option.availableAges.length ? option.availableAges : product.ages;
+  if (product.ages.length && !ages.includes(age)) throw outdated(`العمر الذي اخترته من "${product.name}" لم يعد متوفراً — اختره من جديد`);
 
   const price = Number(product.price);
   if (it.price !== undefined && Number(it.price) !== price) {
@@ -2515,7 +2522,7 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
       const colorsForSave = (data.colors || []).map(c => ({
         name: c.name, hex: c.hex, comboName: c.comboName || null,
         partLabel: c.partLabel || null, images: c.images || (c.image ? [c.image] : []), imagePoses: c.imagePoses || [],
-        comboAvailableAges: c.comboAvailableAges || []
+        comboAvailableAges: c.comboAvailableAges || [], soldAges: c.soldAges || []
       }));
       await saveProductRelations(newProductId, colorsForSave, data.ages || [], data.details || []);
       await db.execute({ sql: 'DELETE FROM deleted_items WHERE id = ?', args: [id] });

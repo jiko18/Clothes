@@ -190,7 +190,8 @@ function normalizeProduct(p) {
     }));
   } else {
     p.isSet = false;
-    p.colors = (p.colors || []).map(c => ({ name: c.name, label: c.name === NO_COLOR ? '' : c.name, hex: safeColor(c.hex), images: (c.images || []).filter(Boolean), ages }));
+    p.colors = (p.colors || []).map(c => ({ name: c.name, label: c.name === NO_COLOR ? '' : c.name, hex: safeColor(c.hex), images: (c.images || []).filter(Boolean), ages: ages.filter(a => !(c.soldAges || []).includes(a)) }))
+      .filter(c => c.ages.length || !ages.length); // لون انتهت كل أعماره لا يظهر
   }
   p.ages = ages;
   return p;

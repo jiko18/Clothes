@@ -220,12 +220,12 @@
     .modal-overlay.show{display:flex}
     .modal{background:var(--card-bg);border-radius:18px;max-width:820px;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:scaleIn .3s ease}
     @keyframes scaleIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
-    .modal-header{padding:20px 26px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card-bg);z-index:2;border-radius:18px 18px 0 0}
+    .modal-header{padding:20px 26px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--card-bg);z-index:3;border-radius:18px 18px 0 0}
     .modal-header h3{font-size:1.15rem;font-weight:800}
     .modal-close{width:36px;height:36px;border-radius:50%;border:none;background:var(--bg);color:var(--text);cursor:pointer;font-size:.95rem;transition:all .2s}
     .modal-close:hover{background:var(--danger);color:#fff;transform:rotate(90deg)}
     .modal-body{padding:24px 26px}
-    .modal-footer{padding:18px 26px;border-top:1px solid var(--border);display:flex;gap:12px;justify-content:flex-end;position:sticky;bottom:0;background:var(--card-bg);border-radius:0 0 18px 18px;flex-wrap:wrap}
+    .modal-footer{padding:18px 26px;border-top:1px solid var(--border);display:flex;gap:12px;justify-content:flex-end;position:sticky;bottom:0;z-index:3;background:var(--card-bg);border-radius:0 0 18px 18px;flex-wrap:wrap}
     .order-details-grid{display:flex;flex-direction:column;gap:16px}
     .order-section{background:var(--bg);border-radius:10px;padding:14px}
     .order-section h4{font-size:.88rem;font-weight:800;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
@@ -403,7 +403,15 @@
     .kind-choice button.active i{color:var(--secondary)}
     .cc-title{font-size:.88rem;font-weight:800;color:var(--text);margin-bottom:10px}
     .cc-title small{font-weight:600;color:var(--text-gray)}
-    .cc-single-color{margin-top:16px}
+    .cc-single-color,.color-ages{margin-top:16px}
+    .age-chips{display:flex;flex-wrap:wrap;gap:8px}
+    .age-chip{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:24px;border:1.5px solid var(--border);background:var(--bg);color:var(--text-gray);font-family:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
+    .age-chip i{color:var(--danger)}
+    .age-chip span{text-decoration:line-through}
+    .age-chip.on{border-color:var(--success);background:var(--card-bg);color:var(--text)}
+    .age-chip.on i{color:var(--success)}
+    .age-chip.on span{text-decoration:none}
+    .color-ages-empty{margin-top:10px;font-size:.8rem;font-weight:700;color:var(--danger)}
     .combo-card{background:linear-gradient(135deg,rgba(108,92,231,.04),rgba(255,107,129,.04));border-radius:12px;padding:16px;margin-bottom:16px;border:2px solid var(--secondary)}
     .combo-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed var(--border)}
     .combo-header input{flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-family:inherit;font-weight:700;outline:none}
@@ -2439,8 +2447,8 @@
         return;
       }
       ageRows[i] = val;
-      if (document.getElementById('pIsSet')?.checked) renderCombosRows();
       renderAgesRows();
+      onAgesChanged([val]);
     }
     function renderAgesRows() {
       document.getElementById('agesList').innerHTML = ageRows.map((a, i) => {
@@ -2453,7 +2461,7 @@
             ${selectOpts}
             <option value="__custom__" ${showCustomInput?'selected':''}>✎ عمر مخصص...</option>
           </select>
-          ${showCustomInput ? `<input type="text" class="custom-age-input" value="${escapeAttr(a)}" placeholder="اكتب العمر المخصص" oninput="ageRows[${i}] = this.value" style="flex:1;padding:8px 12px;border:1.5px solid var(--primary);border-radius:8px;font-size:.85rem;background:var(--card-bg);color:var(--text);font-family:inherit;">` : ''}
+          ${showCustomInput ? `<input type="text" class="custom-age-input" value="${escapeAttr(a)}" placeholder="اكتب العمر المخصص" oninput="ageRows[${i}] = this.value" onchange="onAgesChanged([this.value.trim()])" style="flex:1;padding:8px 12px;border:1.5px solid var(--primary);border-radius:8px;font-size:.85rem;background:var(--card-bg);color:var(--text);font-family:inherit;">` : ''}
           <button class="remove-btn" onclick="removeAgeRow(${i})" title="حذف"><i class="fa-solid fa-xmark"></i></button>
         </div>`;
       }).join('');
@@ -2461,20 +2469,21 @@
     function addAgeRow(val) {
       ageRows.push(val);
       renderAgesRows();
-      if (document.getElementById('pIsSet')?.checked) renderCombosRows();
+      onAgesChanged([val]);
     }
     function addAllStandardAges() {
       const existing = new Set(ageRows);
       let added = 0;
       STANDARD_AGES.forEach(a => { if (!existing.has(a)) { ageRows.push(a); added++; } });
       renderAgesRows();
-      if (document.getElementById('pIsSet')?.checked) renderCombosRows();
+      onAgesChanged(STANDARD_AGES.filter(a => !existing.has(a)));
       showToast(added > 0 ? `تمت إضافة ${added} عمر` : 'كل الأعمار القياسية موجودة بالفعل', added > 0 ? 'success' : 'info');
     }
     function removeAgeRow(i) {
-      ageRows.splice(i, 1);
+      const [age] = ageRows.splice(i, 1);
+      colorRows.forEach(c => { c.soldAges = c.soldAges.filter(a => a !== age); });
       renderAgesRows();
-      if (document.getElementById('pIsSet')?.checked) renderCombosRows();
+      onAgesChanged();
     }
 
     // ============================================================
@@ -2649,7 +2658,7 @@
     // ============================================================
     // قطعة بلون واحد لم يحدده الأدمن: يُحفظ بهذا الاسم، ولا يعرض الموقع خيار لون للزبون (نفس الاسم في store.js)
     const NO_COLOR = 'كما في الصورة';
-    function blankColor() { return { name: '', hex: '#cccccc', media: [] }; }
+    function blankColor() { return { name: '', hex: '#cccccc', media: [], soldAges: [] }; }
     function renderColorsRows() {
       if (!colorRows.length) colorRows.push(blankColor()); // خانات الصور ظاهرة دائماً
       const single = colorRows.length === 1;
@@ -2665,6 +2674,7 @@
                 ${c.name ? `<button type="button" class="cc-del" onclick="clearColor(${ci})" title="بدون لون" aria-label="بدون لون"><i class="fa-solid fa-xmark"></i></button>` : ''}
               </div>
             </div>
+            ${c.soldAges.length ? colorAgesHtml(c, ci) : ''}
           </div>`
         : `<div class="color-card">
             <div class="cc-head">
@@ -2672,7 +2682,34 @@
               <button type="button" class="cc-del" onclick="removeColorRow(${ci})" title="حذف اللون" aria-label="حذف اللون"><i class="fa-solid fa-trash"></i></button>
             </div>
             ${mediaGridHtml('color', ci)}
+            ${colorAgesHtml(c, ci)}
           </div>`).join('');
+    }
+    // كل عمر متوفر في كل الألوان، إلا ما أطفأه الأدمن في لون معيّن
+    function filledAges() { return [...new Set(ageRows.map(a => a.trim()).filter(Boolean))]; }
+    function colorAgesHtml(c, ci) {
+      const ages = filledAges(), left = ages.filter(a => !c.soldAges.includes(a));
+      return `<div class="color-ages">
+        <div class="cc-title"><i class="fa-solid fa-child"></i> الأعمار المتوفرة في هذا اللون <small>${left.length} من ${ages.length} — اضغط على العمر الذي انتهى</small></div>
+        <div class="age-chips">${ages.map(a => {
+          const on = !c.soldAges.includes(a);
+          return `<button type="button" class="age-chip ${on ? 'on' : ''}" aria-pressed="${on}" data-age="${escapeAttr(a)}" onclick="toggleColorAge(${ci}, this.dataset.age)"><i class="fa-solid ${on ? 'fa-check' : 'fa-xmark'}"></i> <span>${escapeHtml(a)}</span></button>`;
+        }).join('') || '<small>أضف الأعمار أولاً</small>'}</div>
+        ${ages.length && !left.length ? '<div class="color-ages-empty"><i class="fa-solid fa-eye-slash"></i> انتهت كل الأعمار: هذا اللون لا يظهر للزبائن</div>' : ''}
+      </div>`;
+    }
+    function toggleColorAge(ci, age) {
+      const c = colorRows[ci];
+      c.soldAges = c.soldAges.includes(age) ? c.soldAges.filter(a => a !== age) : [...c.soldAges, age];
+      renderColorsRows();
+    }
+    // تغيّرت قائمة الأعمار: العمر الجديد يُضاف لكل الألوان وكل الأطقم
+    function onAgesChanged(added = []) {
+      added.filter(a => a && a.trim()).forEach(a => comboRows.forEach(c => {
+        c.availableAges = c.availableAges || [];
+        if (!c.availableAges.includes(a)) c.availableAges.push(a);
+      }));
+      if (document.getElementById('pIsSet').checked) renderCombosRows(); else renderColorsRows();
     }
     function clearColor(ci) { Object.assign(colorRows[ci], { name: '', hex: '#cccccc' }); renderColorsRows(); }
     function usedColorNames(exceptIndex) { return colorRows.filter((_, i) => i !== exceptIndex).map(c => c.name).filter(Boolean); }
@@ -2684,7 +2721,7 @@
         return changeColor(unnamed);
       }
       openColorPicker(null, usedColorNames(-1), (color) => {
-        colorRows.push({ ...color, media: [] });
+        colorRows.push({ ...blankColor(), ...color });
         renderColorsRows();
         document.querySelector('#colorsList .color-card:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
@@ -2759,7 +2796,7 @@
         ageRows = [...(p.ages || [])];
         detailRows = [...(p.details || [])];
         colorRows = (p.colors || []).map(c => ({
-          name: c.name === NO_COLOR ? '' : c.name || '', hex: c.hex || '#cccccc',
+          name: c.name === NO_COLOR ? '' : c.name || '', hex: c.hex || '#cccccc', soldAges: [...(c.soldAges || [])],
           media: toMedia((c.images && c.images.length) ? c.images : [c.image], c.imagePoses)
         }));
         initStockFields(p.stockQuantity ?? null, !!p.hidden);
@@ -2876,6 +2913,9 @@
           if (!c.name?.trim()) return showToast(`مجموعة الصور رقم ${i+1}: اختر لونها`, 'error');
           if (!c.media.length) return showToast(`اللون "${c.name}": يحتاج صورة واحدة على الأقل`, 'error');
         }
+        if (stock !== 0 && !hidden && colorRows.every(c => cleanAges.every(a => c.soldAges.includes(a)))) {
+          return showToast('أطفأت كل الأعمار في كل الألوان. إذا نفد المنتج اكتب 0 في المخزون أو فعّل "إخفاء المنتج"', 'error');
+        }
       }
 
       const buildPayload = () => {
@@ -2888,7 +2928,7 @@
               name: part.name, hex: part.hex, comboName: combo.name, partLabel: part.label, ...mediaFields(combo),
               comboAvailableAges: cleanAges.filter(a => (combo.availableAges || []).includes(a))
             })))
-          : colorRows.map(c => ({ name: c.name.trim() || NO_COLOR, hex: c.hex, ...mediaFields(c) }));
+          : colorRows.map(c => ({ name: c.name.trim() || NO_COLOR, hex: c.hex, soldAges: cleanAges.filter(a => c.soldAges.includes(a)), ...mediaFields(c) }));
         const payload = {
           name, category, categoryLabel, gender, price, oldPrice,
           badge: badge || null, badgeColor, badgeColorName,
