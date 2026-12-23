@@ -31,6 +31,8 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // 🔒 الملفات العامة فقط. لا تستعمل express.static على مجلد المشروع:
 // فهو يحتوي env (مفاتيح قاعدة البيانات وCloudinary) وserver.js
+// Vercel يحتفظ بنسخة من الصفحات قرب الزائر ويمسحها عند كل نشر جديد؛ المتصفح يتحقق دائماً من آخر نسخة
+const PAGE_CACHE = 'public, max-age=0, must-revalidate, s-maxage=86400';
 const PUBLIC_FILES = {
   '/index.html': path.join(__dirname, 'index.html'),
   '/product.html': path.join(__dirname, 'product.html'),
@@ -41,7 +43,7 @@ const PUBLIC_FILES = {
 app.get(Object.keys(PUBLIC_FILES), (req, res) => {
   const file = PUBLIC_FILES[req.path.toLowerCase().replace(/\/$/, '')];
   if (!file) return res.status(404).send('File not found');
-  res.sendFile(file, { headers: { 'Cache-Control': 'no-cache' } });
+  res.sendFile(file, { headers: { 'Cache-Control': PAGE_CACHE } });
 });
 
 cloudinary.config({
@@ -2220,15 +2222,63 @@ const PUBLIC_SETTINGS = new Set([
   'girlsCard', 'boysCard', 'categoryCards'
 ]);
 
+async function readSettings(onlyPublic) {
+  const result = await db.execute('SELECT key, value FROM settings');
+  const settings = {};
+  for (const row of result.rows) {
+    if (!onlyPublic) settings[row.key] = row.value;
+    else if (PUBLIC_SETTINGS.has(row.key)) settings[row.key] = linkStoredImages(row.key, row.value);
+  }
+  return settings;
+}
+
+// الصور المحفوظة كنص طويل داخل الإعدادات (شعار، بطاقات) تصل للزائر كرابط يحفظه المتصفح،
+// بدل تحميلها كاملة مع كل فتح للصفحة. الأدمن يستلم القيمة الأصلية كما هي
+const STORED_IMAGE = /^data:(image\/(?:png|jpe?g|webp|gif|avif));base64,([A-Za-z0-9+/=]+)$/;
+const imageVersion = (value) => crypto.createHash('sha1').update(value).digest('hex').slice(0, 12);
+function linkStoredImages(key, value) {
+  const link = (name, v) => typeof v === 'string' && STORED_IMAGE.test(v) ? `/api/image/${name}?v=${imageVersion(v)}` : v;
+  if (key === 'logo') return link(key, value);
+  if (!['girlsCard', 'boysCard', 'categoryCards'].includes(key)) return value;
+  try {
+    const data = JSON.parse(value);
+    if (key !== 'categoryCards') data.image = link(key, data.image);
+    else for (const [name, card] of Object.entries(data)) card.image = link(`${key}.${name}`, card.image);
+    return JSON.stringify(data);
+  } catch (_) { return value; }
+}
+app.get('/api/image/:name', async (req, res) => {
+  try {
+    const [key, sub] = req.params.name.split('.');
+    if (!['logo', 'girlsCard', 'boysCard', 'categoryCards'].includes(key)) return res.status(404).end();
+    const result = await db.execute({ sql: 'SELECT value FROM settings WHERE key = ?', args: [key] });
+    let value = result.rows[0]?.value || '';
+    if (key !== 'logo') {
+      try { const data = JSON.parse(value); value = (key === 'categoryCards' ? data[sub] : data)?.image; } catch (_) { value = ''; }
+    }
+    const match = STORED_IMAGE.exec(value || '');
+    if (!match) return res.status(404).end();
+    res.setHeader('Content-Type', match[1]);
+    // الرابط يتغير عندما تتغير الصورة، فيمكن حفظها دائماً
+    res.setHeader('Cache-Control', req.query.v === imageVersion(value) ? 'public, max-age=31536000, s-maxage=31536000, immutable' : 'no-cache');
+    res.send(Buffer.from(match[2], 'base64'));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.get('/api/settings', async (req, res) => {
   try {
     const isAdmin = (await getSessionRole(req)) === 'admin';
-    const result = await db.execute('SELECT key, value FROM settings');
-    const settings = {};
-    for (const row of result.rows) {
-      if (isAdmin || PUBLIC_SETTINGS.has(row.key)) settings[row.key] = row.value;
-    }
-    res.json(settings);
+    res.json(await readSettings(!isAdmin));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// كل ما تحتاجه صفحات المتجر في طلب واحد بدل أربعة
+app.get('/api/store', async (req, res) => {
+  try {
+    const [products, settings, theme, byWilaya] = await Promise.all([
+      loadProducts('1=1 AND is_active = 1', []), readSettings(true), readTheme(), readDeliveryPrices()
+    ]);
+    res.json({ products: products.map(toPublicProduct), settings, theme, byWilaya });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -2262,13 +2312,13 @@ app.post('/api/settings', authMiddleware, adminMiddleware, handleSettingsUpdate)
 // ============================================================
 // 9) THEME
 // ============================================================
+async function readTheme() {
+  const result = await db.execute('SELECT name, color_value FROM theme_colors');
+  return Object.fromEntries(result.rows.map(row => [row.name, row.color_value]));
+}
 app.get('/api/theme', async (req, res) => {
-  try {
-    const result = await db.execute('SELECT name, color_value FROM theme_colors');
-    const theme = {};
-    for (const row of result.rows) theme[row.name] = row.color_value;
-    res.json(theme);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  try { res.json(await readTheme()); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.put('/api/theme', authMiddleware, adminMiddleware, async (req, res) => {
@@ -2292,17 +2342,19 @@ app.put('/api/theme', authMiddleware, adminMiddleware, async (req, res) => {
 // ============================================================
 // 10) DELIVERY
 // ============================================================
+async function readDeliveryPrices() {
+  const result = await db.execute('SELECT * FROM delivery_prices');
+  const byWilaya = {};
+  for (const row of result.rows) {
+    if (!row.wilaya) continue;
+    if (!byWilaya[row.wilaya]) byWilaya[row.wilaya] = { home: 0, agency: 0 };
+    byWilaya[row.wilaya][row.delivery_type] = row.price;
+  }
+  return byWilaya;
+}
 app.get('/api/delivery/all', async (req, res) => {
-  try {
-    const result = await db.execute('SELECT * FROM delivery_prices');
-    const byWilaya = {};
-    for (const row of result.rows) {
-      if (!row.wilaya) continue;
-      if (!byWilaya[row.wilaya]) byWilaya[row.wilaya] = { home: 0, agency: 0 };
-      byWilaya[row.wilaya][row.delivery_type] = row.price;
-    }
-    res.json({ byWilaya });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  try { res.json({ byWilaya: await readDeliveryPrices() }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/delivery/wilaya/:wilaya', async (req, res) => {
@@ -2693,7 +2745,7 @@ app.delete('/api/backups/:id', authMiddleware, adminMiddleware, async (req, res)
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'API endpoint not found' });
   if (req.path.includes('.')) return res.status(404).send('File not found');
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'index.html'), { headers: { 'Cache-Control': PAGE_CACHE } });
 });
 
 // ============================================================

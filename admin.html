@@ -1487,6 +1487,8 @@
       if (typeof s.phones === 'string') {
         try { s.phones = [].concat(JSON.parse(s.phones)).map(String); }
         catch (e) { s.phones = s.phones.split(',').map(p => p.trim()).filter(Boolean); }
+        s.phones = s.phones.filter(p => p !== '0550 00 00 00'); // رقم المثال القديم ليس رقماً حقيقياً
+        if (!s.phones.length && s.phone) s.phones = [String(s.phone)];
       }
       ['facebook', 'instagram', 'tiktok', 'whatsapp'].forEach(key => { if (s[key] === '#') s[key] = ''; });
       return deepMerge(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), s);

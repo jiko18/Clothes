@@ -74,3 +74,50 @@ html[data-theme="dark"] .checkout-footer { background: var(--bg-white); }
   .logo-img { width: 32px; height: 32px; }
   .header-icons { gap: 2px; }
 }
+
+/* صور المنتجات طولية (3×4): تظهر القطعة كاملة بدون قص الرأس */
+.product-card .product-image { height: auto; aspect-ratio: 3 / 4; }
+.product-card .product-image img, .product-card .product-image video { object-position: center top; }
+.slide img, .slide video { object-position: center 18%; }
+
+/* أثناء التحميل: مكان المحتوى يلمع بدل أن يبقى فارغاً */
+.skeleton { background: linear-gradient(100deg, rgba(128,128,128,0.10) 30%, rgba(128,128,128,0.20) 50%, rgba(128,128,128,0.10) 70%); background-size: 220% 100%; animation: shimmer 1.3s linear infinite; }
+.skeleton-card { border-radius: var(--radius); aspect-ratio: 3 / 5; }
+@keyframes shimmer { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* زر واتساب، وفوقه زر العودة للأعلى */
+.whatsapp-float { position: fixed; bottom: 24px; left: 24px; width: 54px; height: 54px; border-radius: 50%; background: #25d366; color: #fff; font-size: 1.8rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 998; transition: transform 0.2s ease, bottom 0.25s ease; }
+.whatsapp-float:hover { transform: scale(1.07); color: #fff; }
+.back-to-top { bottom: 90px; left: 27px; }
+
+/* شريط الطلب الثابت أسفل صفحة المنتج على الهاتف */
+.buy-bar { display: none; }
+@media (max-width: 768px) {
+  .buy-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 997; display: flex; align-items: center; gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--bg-white); box-shadow: 0 -6px 24px rgba(0,0,0,0.14); transform: translateY(110%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s; }
+  .buy-bar.show { transform: none; visibility: visible; }
+  .buy-bar > div { flex: 1; min-width: 0; line-height: 1.5; }
+  .buy-bar strong { display: block; font-size: 1.1rem; font-weight: 800; color: var(--primary-dark); white-space: nowrap; }
+  .buy-bar small { display: block; font-size: 0.74rem; color: var(--text-gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .buy-bar button { height: 48px; border: none; border-radius: 12px; font-weight: 800; font-size: 0.95rem; cursor: pointer; color: #fff; background: var(--primary-dark); padding: 0 22px; white-space: nowrap; }
+  .buy-bar .buy-bar-cart { width: 48px; padding: 0; background: transparent; color: var(--primary-dark); border: 2px solid var(--primary-dark); font-size: 1.05rem; }
+  body.buying .whatsapp-float { bottom: 84px; }
+  body.buying .back-to-top { bottom: 150px; }
+
+  /* المنتجات أقرب إلى أعلى الصفحة */
+  .product-slider { margin: 16px auto; padding: 0 16px; }
+  .section { padding: 26px 16px; }
+  .section-header { margin-bottom: 20px; }
+  #productsSection, #categoriesSection { scroll-margin-top: 112px; }
+  .gender-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .gender-card { height: 150px; }
+  .gender-card .gender-overlay { padding: 14px; }
+  .gender-card h3 { font-size: 1.05rem; margin-bottom: 0; }
+  .gender-card span, .gender-card .gender-btn { display: none; }
+  .category-grid { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 -16px; padding: 0 16px; }
+  .category-grid::-webkit-scrollbar { display: none; }
+  .category-card { flex: 0 0 122px; height: 122px; scroll-snap-align: center; }
+  .category-card .overlay { padding: 10px; }
+  .category-card .overlay h3 { font-size: 0.88rem; }
+  .category-card .overlay span { display: none; }
+}

@@ -9,6 +9,8 @@
   <meta property="og:title" content="NOVA STORE | ملابس وأحذية أطفال">
   <meta property="og:description" content="ملابس وأحذية وإكسسوارات أطفال في الجزائر. الدفع عند الاستلام والتوصيل إلى المنزل أو الوكالة.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
+  <link rel="preload" href="/api/store" as="fetch" crossorigin>
+  <link rel="preconnect" href="https://res.cloudinary.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
@@ -75,9 +77,9 @@
     .product-detail-section{max-width:1300px;margin:0 auto;padding:32px 24px 56px}
     .product-detail-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:start}
     .product-gallery{position:sticky;top:100px;background:var(--bg-white);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
-    .main-image-wrapper{position:relative;border-radius:14px;overflow:hidden;background:#f7f7f7;aspect-ratio:1/1;cursor:zoom-in}
+    .main-image-wrapper{position:relative;border-radius:14px;overflow:hidden;background:#f7f7f7;aspect-ratio:4/5;cursor:zoom-in}
     html[data-theme="dark"] .main-image-wrapper{background:#252540}
-    .main-image{width:100%;height:100%;object-fit:cover;transition:transform 0.6s ease,opacity 0.4s ease}
+    .main-image{width:100%;height:100%;object-fit:cover;object-position:center top;transition:transform 0.6s ease,opacity 0.4s ease}
     .main-image-wrapper:hover .main-image{transform:scale(1.06)}
     .zoom-hint{position:absolute;bottom:14px;right:14px;background:rgba(255,255,255,0.92);color:var(--text-dark);padding:6px 14px;border-radius:50px;font-size:0.75rem;font-weight:700;display:flex;align-items:center;gap:6px;pointer-events:none;opacity:0;transform:translateY(10px);transition:var(--transition)}
     .main-image-wrapper:hover .zoom-hint{opacity:1;transform:translateY(0)}
@@ -444,6 +446,11 @@
     <div class="lightbox-counter" id="lightboxCounter"></div>
   </div>
 
+  <div class="buy-bar" id="buyBar">
+    <div><strong id="buyBarPrice"></strong><small id="buyBarChoice"></small></div>
+    <button type="button" class="buy-bar-cart" aria-label="أضف إلى السلة" onclick="addCurrentToCart()"><i class="fa-solid fa-cart-plus"></i></button>
+    <button type="button" onclick="orderNow()"><i class="fa-solid fa-bolt"></i> اطلب الآن</button>
+  </div>
   <script src="store.js"></script>
   <script>
     // الأجزاء المشتركة (السلة، الطلب، المفضلة، الفوتر...) موجودة في store.js
@@ -455,6 +462,8 @@
     function currentOption() { return currentProduct.colors[selectedColor]; }
 
     function renderNotFound() {
+      buyBarWatcher.disconnect();
+      toggleBuyBar(false);
       byId('breadcrumbProduct').textContent = 'منتج غير متوفر';
       byId('productDetailGrid').innerHTML = `<div class="page-note"><i class="fa-solid fa-box-open"></i>
         <p>هذا المنتج نفد أو لم يعد موجوداً.</p><a class="note-btn" href="index.html#productsSection">تصفح منتجات أخرى</a></div>`;
@@ -527,6 +536,15 @@
         </div>`;
       renderMainMedia();
       changeQty(0);
+      renderWhatsapp(`السلام عليكم، أريد الاستفسار عن: ${p.name} (${option.name}${selectedAge ? '، ' + selectedAge : ''})\n${location.origin}/product.html?id=${p.id}`);
+      buyBarWatcher.disconnect();
+      buyBarWatcher.observe(document.querySelector('.detail-actions'));
+    }
+    // على الهاتف: شريط الطلب يظهر أسفل الشاشة ما دام زر "اطلب الآن" الأصلي خارجها
+    const buyBarWatcher = new IntersectionObserver(([entry]) => toggleBuyBar(!entry.isIntersecting));
+    function toggleBuyBar(show) {
+      byId('buyBar').classList.toggle('show', show);
+      document.body.classList.toggle('buying', show);
     }
     function renderMainMedia() {
       const url = currentOption().images[selectedImage] || '', video = isVideoUrl(url);
@@ -551,6 +569,8 @@
       byId('qtyValue').textContent = selectedQty;
       byId('detailTotalFormula').textContent = `${selectedQty} × ${money(currentProduct.price)}`;
       byId('detailTotalPrice').textContent = money(currentProduct.price * selectedQty);
+      byId('buyBarPrice').textContent = money(currentProduct.price * selectedQty);
+      byId('buyBarChoice').textContent = [currentOption().name, selectedAge, selectedQty > 1 ? `${selectedQty} قطع` : ''].filter(Boolean).join(' · ');
     }
     function addCurrentToCart() {
       addToCart(currentProduct, selectedColor, selectedAge, selectedQty);
@@ -603,6 +623,8 @@
     // ==================== منتجات أخرى ====================
     function renderRelated() {
       const others = products.filter(p => p !== currentProduct);
+      const chips = [...document.querySelectorAll('.filter-chip')];
+      chips.forEach(c => { c.style.display = others.some(p => matchesFilter(p, c.dataset.filter)) ? '' : 'none'; });
       byId('relatedSection').style.display = others.length ? '' : 'none';
       const list = others.filter(p => matchesFilter(p, relatedFilter));
       byId('relatedGrid').innerHTML = list.length ? list.map(renderProductCard).join('')
@@ -636,12 +658,11 @@
     }
     window.onProductsRefreshed = () => { if (productsLoaded) showProduct(); };
 
-    (async function init() {
-      await loadStore();
+    loadStore(() => {
       if (productsLoaded) return showProduct();
       byId('productDetailGrid').innerHTML = loadErrorHtml();
       byId('relatedSection').style.display = 'none';
-    })();
+    });
   </script>
 </body>
 </html>

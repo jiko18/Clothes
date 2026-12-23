@@ -10,6 +10,8 @@
   <meta property="og:description" content="ملابس وأحذية وإكسسوارات أطفال في الجزائر. الدفع عند الاستلام والتوصيل إلى المنزل أو الوكالة.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👶</text></svg>">
 
+  <link rel="preload" href="/api/store" as="fetch" crossorigin>
+  <link rel="preconnect" href="https://res.cloudinary.com">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
@@ -81,11 +83,6 @@
       font-size: 0.85rem;
       font-weight: 600;
       letter-spacing: 0.5px;
-      animation: slideDown 0.8s ease;
-    }
-    @keyframes slideDown {
-      from { transform: translateY(-100%); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
     }
 
     .header {
@@ -1224,18 +1221,18 @@
   </header>
 
   <section class="product-slider">
-    <div class="slides-container" id="slidesContainer"></div>
+    <div class="slides-container skeleton" id="slidesContainer"></div>
     <div class="slider-dots" id="sliderDots"></div>
   </section>
 
-  <section class="section">
+  <section class="section" id="genderSection" style="display:none;">
     <div class="section-header">
       <h2>تسوق حسب فئة طفلك</h2>
       <p>اختر ما يناسب طفلك من مجموعاتنا المخصصة</p>
     </div>
     <div class="gender-grid">
       <div class="gender-card girls" data-gender="girls">
-        <img src="https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?w=800&q=80" alt="ملابس البنات">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?w=800&q=80" alt="ملابس البنات">
         <div class="gender-overlay">
           <div>
             <h3>ملابس البنات</h3>
@@ -1245,7 +1242,7 @@
         </div>
       </div>
       <div class="gender-card boys" data-gender="boys">
-        <img src="https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=800&q=80" alt="ملابس الأولاد">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=800&q=80" alt="ملابس الأولاد">
         <div class="gender-overlay">
           <div>
             <h3>ملابس الأولاد</h3>
@@ -1257,30 +1254,30 @@
     </div>
   </section>
 
-  <section class="section" id="categoriesSection">
+  <section class="section" id="categoriesSection" style="display:none;">
     <div class="section-header">
       <h2>تسوق حسب الفئة</h2>
       <p>اختر ما يناسب طفلك من مجموعتنا المتنوعة</p>
     </div>
     <div class="category-grid">
       <div class="category-card" data-category="winter">
-        <img src="https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=600&q=80" alt="ملابس شتوية">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?w=600&q=80" alt="ملابس شتوية">
         <div class="overlay"><div><h3>ملابس شتوية</h3><span>دفء وأناقة</span></div></div>
       </div>
       <div class="category-card" data-category="summer">
-        <img src="https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=600&q=80" alt="ملابس صيفية">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=600&q=80" alt="ملابس صيفية">
         <div class="overlay"><div><h3>ملابس صيفية</h3><span>خفة وانتعاش</span></div></div>
       </div>
       <div class="category-card" data-category="shoes">
-        <img src="https://images.unsplash.com/photo-1514989940723-e8e51635b782?w=600&q=80" alt="أحذية">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1514989940723-e8e51635b782?w=600&q=80" alt="أحذية">
         <div class="overlay"><div><h3>أحذية</h3><span>خطوات مريحة</span></div></div>
       </div>
       <div class="category-card" data-category="accessories">
-        <img src="https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80" alt="إكسسوارات">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80" alt="إكسسوارات">
         <div class="overlay"><div><h3>إكسسوارات</h3><span>لمسات مميزة</span></div></div>
       </div>
       <div class="category-card" data-category="babies">
-        <img src="https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80" alt="مواليد">
+        <img loading="lazy" src="https://images.unsplash.com/photo-1522771930-78848d9293e8?w=600&q=80" alt="مواليد">
         <div class="overlay"><div><h3>مواليد</h3><span>نعومة وحنان</span></div></div>
       </div>
     </div>
@@ -1291,7 +1288,7 @@
       <h2 id="productsTitle">منتجاتنا المميزة</h2>
       <p id="productsSubtitle">اختر المنتج، لونه، ومقاسه المناسب</p>
     </div>
-    <div class="products-grid" id="productsGrid"><div class="page-note"><i class="fa-solid fa-spinner fa-spin"></i><p>جارٍ التحميل...</p></div></div>
+    <div class="products-grid" id="productsGrid"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
   </section>
 
   <footer class="footer" id="siteFooter"></footer>
@@ -1308,9 +1305,12 @@
       document.querySelector('.product-slider').style.display = totalSlides ? '' : 'none';
       if (!totalSlides) return;
       const container = byId('slidesContainer');
+      container.classList.remove('skeleton');
+      currentSlide = 0;
+      const width = Math.min(1400, innerWidth * Math.min(devicePixelRatio || 1, 2)) > 800 ? 1400 : 800; // حجم أصغر للهاتف
       container.innerHTML = featured.map((p, i) => `
         <div class="slide ${i === 0 ? 'active' : ''}">
-          ${mediaHtml(coverOf(p.colors[0]), p.name, { width: 1400 })}
+          ${mediaHtml(coverOf(p.colors[0]), p.name, { width, attrs: `fetchpriority="${i ? 'low' : 'high'}"` })}
           <div class="slide-content">
             <span class="slide-category">${esc(p.categoryLabel)}</span>
             <h2>${esc(p.name)}</h2>
@@ -1320,8 +1320,8 @@
         </div>`).join('');
       byId('sliderDots').innerHTML = totalSlides > 1 ? featured.map((_, i) =>
         `<button class="dot ${i === 0 ? 'active' : ''}" aria-label="المنتج ${i + 1}" onclick="goToSlide(${i}); startSlider();"></button>`).join('') : '';
-      container.addEventListener('mouseenter', stopSlider);
-      container.addEventListener('mouseleave', startSlider);
+      container.onmouseenter = stopSlider;
+      container.onmouseleave = startSlider;
       startSlider();
     }
     function goToSlide(index) {
@@ -1391,9 +1391,10 @@
     // ==================== البطاقات التي يعدّلها الأدمن ====================
     function applyCard(card, data) {
       if (!card || !data) return;
-      if (data.image) {
+      if (data.image && card.dataset.image !== data.image) {
+        card.dataset.image = data.image;
         const old = card.querySelector('img, video');
-        old.insertAdjacentHTML('beforebegin', mediaHtml(data.image, data.title || old.alt || '', { width: 900 }));
+        old.insertAdjacentHTML('beforebegin', mediaHtml(data.image, data.title || old.alt || '', { width: 900, attrs: 'loading="lazy"' }));
         old.remove();
         const video = card.querySelector('video');
         if (video) { video.loop = true; video.play().catch(() => {}); }
@@ -1402,13 +1403,31 @@
       if (data.subtitle) card.querySelector('h3 + span').textContent = data.subtitle;
     }
 
-    (async function init() {
-      await loadStore();
+    // يُظهر الأقسام التي فيها منتجات فقط. قسم فيه خيار واحد لا يفيد الزبون، فيختفي كله
+    function showFilledSections() {
+      const toggle = (el, show) => { el.style.display = show ? '' : 'none'; };
+      const cards = (selector, keyOf, section) => {
+        const list = [...document.querySelectorAll(selector)];
+        list.forEach(card => toggle(card, hasProducts(keyOf(card))));
+        toggle(byId(section), list.filter(card => hasProducts(keyOf(card))).length > 1);
+      };
+      cards('.gender-card', card => card.dataset.gender, 'genderSection');
+      cards('.category-card', card => card.dataset.category, 'categoriesSection');
+      const tabs = [...document.querySelectorAll('.cat-btn')].filter(b => b.dataset.category !== 'all');
+      tabs.forEach(b => toggle(b, hasProducts(b.dataset.category)));
+      toggle(document.querySelector('.categories-nav'), tabs.filter(b => hasProducts(b.dataset.category)).length > 1);
+    }
+
+    let opened = false;
+    function renderHome() {
       document.title = `${settings.storeName} | ملابس وأحذية أطفال`;
       applyCard(document.querySelector('.gender-card.girls'), settings.girlsCard);
       applyCard(document.querySelector('.gender-card.boys'), settings.boysCard);
       document.querySelectorAll('.category-card').forEach(card => applyCard(card, settings.categoryCards[card.dataset.category]));
+      showFilledSections();
       initSlider();
+      if (opened) { renderGrid(); return; } // وصلت بيانات أحدث: لا نغيّر ما يتصفحه الزبون
+      opened = true;
 
       // روابط قادمة من صفحة المنتج
       const params = new URLSearchParams(location.search);
@@ -1420,7 +1439,8 @@
         renderGrid();
         if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
       }
-    })();
+    }
+    loadStore(renderHome);
   </script>
 </body>
 </html>

@@ -72,15 +72,12 @@ async function fetchJSON(url) {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.json();
 }
-async function loadSettings() {
-  try {
-    const s = await fetchJSON('/api/settings');
-    settings = { ...DEFAULT_SETTINGS, ...s };
-    ['girlsCard', 'boysCard', 'categoryCards'].forEach(key => { settings[key] = parseSetting(s[key], {}); });
-    const phones = parseSetting(s.phones, null) || String(s.phones || '').split(',');
-    settings.phones = [].concat(phones).map(p => String(p).trim()).filter(Boolean);
-    if (!settings.phones.length && settings.phone) settings.phones = [settings.phone];
-  } catch (e) { console.warn('settings:', e); }
+function useSettings(s) {
+  settings = { ...DEFAULT_SETTINGS, ...s };
+  ['girlsCard', 'boysCard', 'categoryCards'].forEach(key => { settings[key] = parseSetting(s[key], {}); });
+  const phones = parseSetting(s.phones, null) || String(s.phones || '').split(',');
+  settings.phones = [].concat(phones).map(p => String(p).trim()).filter(p => p && p !== '0550 00 00 00'); // رقم المثال القديم
+  if (!settings.phones.length && settings.phone) settings.phones = [settings.phone];
 }
 
 function darkenHex(hex, percent = 15) {
@@ -97,10 +94,6 @@ function applyTheme(theme) {
   if (/^#[0-9a-f]{6}$/i.test(theme.accent || '')) root.setProperty('--accent', theme.accent);
 }
 applyTheme(readStorage('babyshop_colors', {})); // آخر ألوان معروفة، حتى لا تومض الصفحة بلون آخر
-async function loadTheme() {
-  try { const theme = await fetchJSON('/api/theme'); applyTheme(theme); writeStorage('babyshop_colors', theme); }
-  catch (e) { console.warn('theme:', e); }
-}
 
 // رابط كامل، أو '' إن لم يضبطه الأدمن. رقم واتساب العادي يتحول إلى رابط wa.me
 function externalUrl(value) {
@@ -109,7 +102,12 @@ function externalUrl(value) {
   if (/^https?:\/\//i.test(url)) return url;
   return 'https://' + url.replace(/^\/+/, '');
 }
-function whatsappUrl(value) {
+// text: رسالة جاهزة تظهر في واتساب قبل الإرسال
+function whatsappUrl(value, text = '') {
+  const url = whatsappLink(value);
+  return text && url.startsWith('https://wa.me/') ? `${url}?text=${encodeURIComponent(text)}` : url;
+}
+function whatsappLink(value) {
   const digits = String(value || '').replace(/[\s().-]/g, '');
   if (/^(\+|00)?\d{9,15}$/.test(digits)) return 'https://wa.me/' + digits.replace(/^(\+|00)/, '').replace(/^0/, '213');
   return /^\+?\d*$/.test(digits) ? '' : externalUrl(value);
@@ -124,6 +122,12 @@ function applySettings() {
   logo.querySelector('img')?.addEventListener('error', () => { logo.innerHTML = plainLogo; }, { once: true });
   if (settings.searchPlaceholder) byId('searchInput').placeholder = settings.searchPlaceholder;
   renderFooter();
+  renderWhatsapp();
+}
+function renderWhatsapp(text = '') {
+  const url = whatsappUrl(settings.whatsapp, text), button = byId('whatsappFloat');
+  button.style.display = url ? '' : 'none';
+  if (url) button.href = url;
 }
 
 function renderFooter() {
@@ -153,7 +157,7 @@ function renderFooter() {
         <ul>
           <li><a href="index.html">الرئيسية</a></li>
           <li><a href="index.html#productsSection">المنتجات</a></li>
-          <li><a href="index.html#categoriesSection">التصنيفات</a></li>
+          ${CATEGORY_KEYS.filter(hasProducts).length > 1 ? '<li><a href="index.html#categoriesSection">التصنيفات</a></li>' : ''}
           <li><a href="#" onclick="event.preventDefault(); openCart();">سلة التسوق</a></li>
         </ul>
       </div>
@@ -190,12 +194,13 @@ function normalizeProduct(p) {
   p.ages = ages;
   return p;
 }
+function useProducts(list) {
+  products = list.map(normalizeProduct).filter(p => p.colors.length);
+  productsLoaded = true;
+}
 async function loadProducts() {
-  try {
-    const list = await fetchJSON('/api/products');
-    products = list.map(normalizeProduct).filter(p => p.colors.length);
-    productsLoaded = true;
-  } catch (e) { console.warn('products:', e); productsLoaded = false; }
+  try { useProducts(await fetchJSON('/api/products')); }
+  catch (e) { console.warn('products:', e); productsLoaded = false; }
 }
 function findProduct(id) { return products.find(p => p.id === id); }
 function coverOf(option) { const imgs = option?.images || []; return imgs.find(u => !isVideoUrl(u)) || imgs[0] || ''; }
@@ -218,6 +223,10 @@ function matchesFilter(p, filter) {
   if (filter === 'girls' || filter === 'boys') return p.gender === filter || p.gender === 'both';
   return p.category === filter;
 }
+
+// التصنيفات التي لها بطاقة في الصفحة الرئيسية. القسم الذي لا منتجات فيه يختفي وحده
+const CATEGORY_KEYS = ['winter', 'summer', 'shoes', 'accessories', 'babies'];
+function hasProducts(filter) { return products.some(p => matchesFilter(p, filter)); }
 
 // ==================== بطاقة المنتج ====================
 const cardChoice = {}; // ما اختاره الزبون على كل بطاقة: { [productId]: { color, age } }
@@ -301,6 +310,7 @@ function toggleWishlist(id) {
 
 // ==================== الأجزاء المشتركة في الصفحة ====================
 document.body.insertAdjacentHTML('beforeend', `
+  <a class="whatsapp-float" id="whatsappFloat" style="display:none;" target="_blank" rel="noopener noreferrer" aria-label="راسلنا على واتساب" title="راسلنا على واتساب"><i class="fa-brands fa-whatsapp"></i></a>
   <button class="back-to-top" id="backToTop" aria-label="العودة للأعلى"><i class="fa-solid fa-arrow-up"></i></button>
 
   <div class="cart-overlay" id="cartOverlay"></div>
@@ -799,10 +809,32 @@ async function submitOrder() {
 // ==================== التهيئة ====================
 updateWishlistBadge();
 renderFooter();
-async function loadStore() {
-  await Promise.all([loadProducts(), loadSettings(), loadTheme(), loadDelivery()]);
+// render يُستدعى فوراً بآخر نسخة محفوظة على جهاز الزبون (إن وُجدت)، ثم مرة ثانية فقط إذا تغيّر شيء في المتجر
+const STORE_KEY = 'babyshop_store';
+function useStore(data) {
+  useProducts(data.products);
+  useSettings(data.settings);
+  applyTheme(data.theme);
+  deliveryPrices = data.byWilaya || {};
   applySettings();
-  syncCart();
+}
+async function loadStore(render) {
+  const saved = readStorage(STORE_KEY, null), savedText = JSON.stringify(saved);
+  let shown = false;
+  if (saved) {
+    try { useStore(saved); renderCart(); render(); shown = true; }
+    catch (e) { console.warn('saved store:', e); products = []; productsLoaded = false; }
+  }
+  try {
+    const data = await fetchJSON('/api/store'), text = JSON.stringify(data);
+    writeStorage(STORE_KEY, data);
+    writeStorage('babyshop_colors', data.theme);
+    if (!shown || text !== savedText) { useStore(data); render(); }
+    syncCart();
+  } catch (e) {
+    console.warn('store:', e);
+    if (!shown) { applySettings(); renderCart(); render(); }
+  }
 }
 function loadErrorHtml() {
   return `<div class="page-note"><i class="fa-solid fa-wifi"></i><p>تعذّر تحميل المنتجات. تحقق من اتصال الإنترنت.</p><button class="note-btn" onclick="location.reload()">إعادة المحاولة</button></div>`;
