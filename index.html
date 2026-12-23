@@ -2392,6 +2392,18 @@ document.querySelectorAll('.social-links a').forEach(a => {
           orderId = result.orderId || ('ORD-' + Date.now());
           savedToServer = true;
         }
+        // نفد منتج من السلة: لا نؤكد الطلب، ونحدّث المنتجات والسلة
+        if (res.status === 409) {
+          const problem = await res.json().catch(() => ({}));
+          await fetchProductsFromServer();
+          loadCart(); saveCart(); renderCart();
+          renderProducts();
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> تأكيد الطلب';
+          closeCheckout();
+          showToast(problem.error || 'عذراً، أحد المنتجات لم يعد متوفراً', 'error');
+          return;
+        }
       } catch (err) {
         console.warn('⚠️ تعذّر الاتصال:', err);
       }
