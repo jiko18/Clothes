@@ -16,7 +16,15 @@ const PORT = process.env.PORT || 3000;
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-app.use(express.static(path.join(__dirname)));
+
+// 🔒 الصفحات العامة فقط. لا تستعمل express.static على مجلد المشروع:
+// فهو يحتوي env (مفاتيح قاعدة البيانات وCloudinary) وserver.js
+const PUBLIC_PAGES = ['index.html', 'product.html', 'admin.html'];
+app.get(PUBLIC_PAGES.map(page => '/' + page), (req, res) => {
+  const page = PUBLIC_PAGES.find(p => '/' + p === req.path.toLowerCase());
+  if (!page) return res.status(404).send('File not found');
+  res.sendFile(path.join(__dirname, page));
+});
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -252,6 +260,8 @@ async function initDB() {
       badge_color_name TEXT DEFAULT 'أصفر فاتح',
       description TEXT,
       stock_quantity INTEGER NOT NULL DEFAULT 0,
+      track_stock INTEGER NOT NULL DEFAULT 0,
+      hidden_by_stock INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 1,
       is_set INTEGER NOT NULL DEFAULT 0,
       views_count INTEGER NOT NULL DEFAULT 0,
@@ -277,6 +287,7 @@ async function initDB() {
       media_url TEXT NOT NULL,
       media_type TEXT NOT NULL DEFAULT 'image' CHECK(media_type IN ('image','video')),
       is_main INTEGER NOT NULL DEFAULT 0,
+      pose TEXT,
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (color_id) REFERENCES product_colors(id) ON DELETE CASCADE
@@ -334,6 +345,7 @@ async function initDB() {
       unit_price REAL NOT NULL,
       total_price REAL NOT NULL,
       product_image TEXT,
+      stock_deducted INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
       FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
     )`,
@@ -496,6 +508,22 @@ async function initDB() {
       console.log('✅ Added shipping_status column to orders');
     }
   } catch (e) { console.error('orders migration error:', e.message); }
+
+  // ✅ أعمدة المخزون ووضعيات الصور (تُضاف لقواعد البيانات الموجودة دون المساس ببياناتها)
+  const newColumns = [
+    ['products', 'track_stock', 'INTEGER NOT NULL DEFAULT 0'],
+    ['products', 'hidden_by_stock', 'INTEGER NOT NULL DEFAULT 0'],
+    ['order_items', 'stock_deducted', 'INTEGER NOT NULL DEFAULT 0'],
+    ['product_color_images', 'pose', 'TEXT']
+  ];
+  for (const [table, column, type] of newColumns) {
+    try {
+      const cols = await db.execute(`PRAGMA table_info(${table})`);
+      if (cols.rows.some(c => c.name === column)) continue;
+      await db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      console.log(`✅ Added ${column} column to ${table}`);
+    } catch (e) { console.error(`${table}.${column} migration error:`, e.message); }
+  }
 
   try {
     await db.execute("DELETE FROM delivery_prices WHERE delivery_type = 'express'");
@@ -1168,6 +1196,127 @@ app.post('/api/telegram/test', authMiddleware, adminMiddleware, async (req, res)
 });
 
 // ============================================================
+// 5.b) STOCK — المخزون
+// track_stock = 0  → المنتج بلا عدد محدد (لا يختفي تلقائياً)
+// hidden_by_stock = 1 → أُخفي تلقائياً بسبب النفاد، فيعود تلقائياً عند توفر الكمية
+// ============================================================
+class StockError extends Error {
+  constructor(message, productId) { super(message); this.productId = productId; }
+}
+
+// null / '' = بدون عدد محدد ، undefined = لم يتغير
+function parseStockInput(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0) throw new StockError('عدد القطع يجب أن يكون رقماً صحيحاً (0 أو أكثر)');
+  return n;
+}
+
+async function syncStockVisibility(productId) {
+  await db.execute({
+    sql: `UPDATE products SET is_active = 0, hidden_by_stock = 1
+          WHERE id = ? AND is_active = 1 AND track_stock = 1 AND stock_quantity <= 0`,
+    args: [productId]
+  });
+  await db.execute({
+    sql: `UPDATE products SET is_active = 1, hidden_by_stock = 0
+          WHERE id = ? AND hidden_by_stock = 1 AND (track_stock = 0 OR stock_quantity > 0)`,
+    args: [productId]
+  });
+}
+
+async function setProductStock(productId, stock) {
+  await db.execute({
+    sql: `UPDATE products SET track_stock = ?, stock_quantity = ?, updated_at = datetime('now') WHERE id = ?`,
+    args: [stock === null ? 0 : 1, stock === null ? 0 : stock, productId]
+  });
+}
+
+async function returnStock(productId, qty) {
+  await db.execute({
+    sql: 'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ? AND track_stock = 1',
+    args: [qty, productId]
+  });
+  await syncStockVisibility(productId);
+}
+
+// يخصم كل الكميات أو لا يخصم شيئاً. الشرط داخل UPDATE نفسه حتى لا يُباع آخر منتج مرتين.
+// items: [{ productId, qty }] — يعيد Map بالمنتجات التي خُصم منها فعلاً
+async function reserveStock(items, { onlyVisible = false } = {}) {
+  const wanted = new Map();
+  for (const it of items) wanted.set(it.productId, (wanted.get(it.productId) || 0) + it.qty);
+
+  const reserved = new Map();
+  try {
+    for (const [productId, qty] of wanted) {
+      const pRes = await db.execute({ sql: 'SELECT name, is_active, track_stock FROM products WHERE id = ?', args: [productId] });
+      const p = pRes.rows[0];
+      if (!p || (onlyVisible && !Number(p.is_active))) {
+        throw new StockError(`عذراً، المنتج "${p ? p.name : ''}" نفد ولم يعد متوفراً`, productId);
+      }
+      if (!Number(p.track_stock)) continue;
+      const upd = await db.execute({
+        sql: 'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ? AND track_stock = 1 AND stock_quantity >= ?',
+        args: [qty, productId, qty]
+      });
+      if (!upd.rowsAffected) {
+        throw new StockError(`عذراً، الكمية المطلوبة من "${p.name}" غير متوفرة حالياً`, productId);
+      }
+      reserved.set(productId, qty);
+      await syncStockVisibility(productId);
+    }
+  } catch (err) {
+    for (const [productId, qty] of reserved) await returnStock(productId, qty);
+    throw err;
+  }
+  return reserved;
+}
+
+// إرجاع قطع الطلب إلى المخزون (عند الإلغاء أو الحذف) — كل سطر يُرجع مرة واحدة فقط
+async function releaseOrderStock(orderId) {
+  const items = await db.execute({
+    sql: 'SELECT id, product_id, stock_deducted FROM order_items WHERE order_id = ? AND stock_deducted > 0', args: [orderId]
+  });
+  for (const it of items.rows) {
+    const upd = await db.execute({ sql: 'UPDATE order_items SET stock_deducted = 0 WHERE id = ? AND stock_deducted > 0', args: [it.id] });
+    if (upd.rowsAffected && it.product_id) await returnStock(it.product_id, Number(it.stock_deducted));
+  }
+}
+
+// خصم قطع طلب كان ملغى ثم أُعيد تفعيله
+async function deductOrderStock(orderId) {
+  const items = await db.execute({
+    sql: `SELECT oi.id, oi.product_id, oi.quantity FROM order_items oi JOIN products p ON p.id = oi.product_id
+          WHERE oi.order_id = ? AND oi.stock_deducted = 0`, args: [orderId]
+  });
+  const reserved = await reserveStock(items.rows.map(r => ({ productId: r.product_id, qty: Number(r.quantity) })));
+  for (const it of items.rows) {
+    if (reserved.has(it.product_id)) {
+      await db.execute({ sql: 'UPDATE order_items SET stock_deducted = quantity WHERE id = ?', args: [it.id] });
+    }
+  }
+}
+
+// دور صاحب الجلسة ('admin' / 'staff') أو null للزائر — للمسارات العامة التي يختلف ردها حسب المستخدم
+async function getSessionRole(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const s = await db.execute({
+    sql: 'SELECT s.expires_at, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?', args: [header.slice(7)]
+  });
+  if (s.rows.length === 0 || new Date(s.rows[0].expires_at) < new Date()) return null;
+  return s.rows[0].role;
+}
+async function isLoggedIn(req) { return (await getSessionRole(req)) !== null; }
+
+// الزبون لا يرى أي شيء عن المخزون أو المبيعات
+function toPublicProduct(product) {
+  const { stockQuantity, hiddenByStock, salesCount, viewsCount, ...rest } = product;
+  return rest;
+}
+
+// ============================================================
 // 6) PRODUCTS
 // ============================================================
 async function getProductWithRelations(id) {
@@ -1198,7 +1347,8 @@ async function getProductWithRelations(id) {
       comboName: c.combo_name || null, partLabel: c.part_label || null,
       comboAvailableAges,
       image: mainRow ? mainRow.media_url : '',
-      images: images.length ? images : (mainRow ? [mainRow.media_url] : [''])
+      images: images.length ? images : [''],
+      imagePoses: imgs.rows.map(r => r.pose || '')
     });
   }
 
@@ -1210,7 +1360,7 @@ async function getProductWithRelations(id) {
       const key = c.comboName || 'المجموعة الأساسية';
       if (!comboMap.has(key)) {
         comboMap.set(key, {
-          name: key, images: c.images, parts: [],
+          name: key, images: c.images, imagePoses: c.imagePoses, parts: [],
           availableAges: Array.isArray(c.comboAvailableAges) ? [...c.comboAvailableAges] : []
         });
       }
@@ -1226,7 +1376,9 @@ async function getProductWithRelations(id) {
     badge: product.badge, badgeType: product.badge_type,
     badgeColor: product.badge_color || '#feca57',
     badgeColorName: product.badge_color_name || 'أصفر فاتح',
-    description: product.description, stockQuantity: product.stock_quantity,
+    description: product.description, 
+    stockQuantity: Number(product.track_stock) ? Number(product.stock_quantity) : null,
+    hiddenByStock: !!Number(product.hidden_by_stock),
     isActive: !!Number(product.is_active), hidden: !Number(product.is_active),
     isSet, combos, viewsCount: product.views_count, salesCount: product.sales_count,
     colors: flatColors,
@@ -1239,9 +1391,10 @@ async function getProductWithRelations(id) {
 app.get('/api/products', async (req, res) => {
   try {
     const { category, gender, search, include_hidden } = req.query;
+    const staff = await isLoggedIn(req);
     let sql = 'SELECT id FROM products WHERE 1=1';
     const args = [];
-    if (include_hidden !== '1') sql += ' AND is_active = 1';
+    if (!staff || include_hidden !== '1') sql += ' AND is_active = 1';
     if (category && category !== 'all') { sql += ' AND category = ?'; args.push(category); }
     if (gender && gender !== 'all') { sql += " AND (gender = ? OR gender = 'both')"; args.push(gender); }
     if (search) { sql += ' AND (name LIKE ? OR category_label LIKE ?)'; args.push(`%${search}%`, `%${search}%`); }
@@ -1250,7 +1403,7 @@ app.get('/api/products', async (req, res) => {
     const products = [];
     for (const row of result.rows) {
       const p = await getProductWithRelations(row.id);
-      if (p) products.push(p);
+      if (p) products.push(staff ? p : toPublicProduct(p));
     }
     res.json(products);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -1259,9 +1412,10 @@ app.get('/api/products', async (req, res) => {
 app.get('/api/products/:id', async (req, res) => {
   try {
     const product = await getProductWithRelations(parseInt(req.params.id));
-    if (!product) return res.status(404).json({ error: 'Product not found' });
+    const staff = await isLoggedIn(req);
+    if (!product || (product.hidden && !staff)) return res.status(404).json({ error: 'Product not found' });
     await db.execute({ sql: 'UPDATE products SET views_count = views_count + 1 WHERE id = ?', args: [product.id] });
-    res.json(product);
+    res.json(staff ? product : toPublicProduct(product));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -1282,13 +1436,14 @@ async function saveProductRelations(productId, colors, ages, details) {
       });
       const colorId = Number(colorRes.lastInsertRowid);
       let imgs = [];
-      if (Array.isArray(c.images) && c.images.length) imgs = c.images.filter(Boolean);
-      else if (c.image) imgs = [c.image];
+      const poses = Array.isArray(c.imagePoses) ? c.imagePoses : [];
+      if (Array.isArray(c.images) && c.images.length) imgs = c.images.map((url, i) => ({ url, pose: poses[i] || null })).filter(m => m.url);
+      else if (c.image) imgs = [{ url: c.image, pose: null }];
       for (let ii = 0; ii < imgs.length; ii++) {
-        const finalUrl = await uploadBase64ToCloudinary(imgs[ii], `babyshop/products/${productId}`);
+        const finalUrl = await uploadBase64ToCloudinary(imgs[ii].url, `babyshop/products/${productId}`);
         await db.execute({
-          sql: `INSERT INTO product_color_images (color_id, media_url, media_type, is_main, sort_order) VALUES (?, ?, ?, ?, ?)`,
-          args: [colorId, finalUrl, isVideoUrl(finalUrl) ? 'video' : 'image', ii === 0 ? 1 : 0, ii]
+          sql: `INSERT INTO product_color_images (color_id, media_url, media_type, is_main, sort_order, pose) VALUES (?, ?, ?, ?, ?, ?)`,
+          args: [colorId, finalUrl, isVideoUrl(finalUrl) ? 'video' : 'image', ii === 0 ? 1 : 0, ii, imgs[ii].pose]
         });
       }
     }
@@ -1324,6 +1479,7 @@ app.post('/api/products', authMiddleware, async (req, res) => {
       colors, ages, details, stockQuantity, isSet, hidden
     } = req.body;
     if (!name || price === undefined) return res.status(400).json({ error: 'name and price are required' });
+    const stock = parseStockInput(stockQuantity) ?? null;
     const slug = (name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w\u0600-\u06FF-]/g, '') || 'product') + '-' + Date.now();
     const effectiveActive = hidden ? 0 : 1;
 
@@ -1336,15 +1492,18 @@ app.post('/api/products', authMiddleware, async (req, res) => {
         gender || 'both', Number(price), oldPrice ? Number(oldPrice) : null,
         badge || null, badgeType || 'new', badgeColor || '#feca57',
         badgeColorName || 'أصفر فاتح', description || '',
-        Number(stockQuantity) || 0, effectiveActive, isSet ? 1 : 0
+        stock ?? 0, effectiveActive, isSet ? 1 : 0
       ]
     });
     const id = Number(result.lastInsertRowid);
+    await setProductStock(id, stock);
     await saveProductRelations(id, colors, ages, details);
+    await syncStockVisibility(id);
     await logAction(req.user.username, 'إضافة منتج', `تم إضافة المنتج ${name}`);
     const product = await getProductWithRelations(id);
     res.json({ success: true, id, product });
   } catch (err) {
+    if (err instanceof StockError) return res.status(400).json({ error: err.message });
     console.error('POST /products:', err);
     await logError(err, req, 'product-save');
     res.status(500).json({ error: err.message });
@@ -1363,6 +1522,7 @@ app.put('/api/products/:id', authMiddleware, async (req, res) => {
     const current = await db.execute({ sql: 'SELECT is_active FROM products WHERE id = ?', args: [id] });
     if (current.rows.length === 0) return res.status(404).json({ error: 'Product not found' });
 
+    const stock = parseStockInput(stockQuantity);
     let effectiveActive;
     if (hidden !== undefined) effectiveActive = hidden ? 0 : 1;
     else if (isActive !== undefined) effectiveActive = isActive ? 1 : 0;
@@ -1371,22 +1531,55 @@ app.put('/api/products/:id', authMiddleware, async (req, res) => {
     await db.execute({
       sql: `UPDATE products SET
         name=?, category=?, category_label=?, gender=?, price=?, old_price=?,
-        badge=?, badge_type=?, badge_color=?, badge_color_name=?, description=?, stock_quantity=?, is_active=?, is_set=?,
+        badge=?, badge_type=?, badge_color=?, badge_color_name=?, description=?, is_active=?, is_set=?,
         updated_at=datetime('now') WHERE id=?`,
       args: [
         name, category, categoryLabel, gender, Number(price),
         oldPrice ? Number(oldPrice) : null, badge || null, badgeType || 'new',
         badgeColor || '#feca57', badgeColorName || 'أصفر فاتح',
-        description || '', Number(stockQuantity) || 0, effectiveActive, isSet ? 1 : 0, id
+        description || '', effectiveActive, isSet ? 1 : 0, id
       ]
     });
+    if (hidden !== undefined || isActive !== undefined) {
+      await db.execute({ sql: 'UPDATE products SET hidden_by_stock = 0 WHERE id = ?', args: [id] });
+    }
+    if (stock !== undefined) await setProductStock(id, stock);
+    await syncStockVisibility(id);
 
     await saveProductRelations(id, colors, ages, details);
     await logAction(req.user.username, 'تعديل منتج', `تم تعديل المنتج ${name}`);
     const product = await getProductWithRelations(id);
     res.json({ success: true, product });
   } catch (err) {
+    if (err instanceof StockError) return res.status(400).json({ error: err.message });
     await logError(err, req, 'product-save');
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ✅ تعديل سريع من جدول المنتجات: العدد و/أو سويتش الإخفاء فقط (دون لمس الألوان والصور)
+app.patch('/api/products/:id/stock', authMiddleware, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { hidden } = req.body;
+    const stock = parseStockInput(req.body.stockQuantity);
+    const current = await db.execute({ sql: 'SELECT name, track_stock, stock_quantity FROM products WHERE id = ?', args: [id] });
+    if (current.rows.length === 0) return res.status(404).json({ error: 'المنتج غير موجود' });
+    const p = current.rows[0];
+
+    if (stock !== undefined) await setProductStock(id, stock);
+    if (hidden !== undefined) {
+      const left = stock !== undefined ? stock : (Number(p.track_stock) ? Number(p.stock_quantity) : null);
+      if (!hidden && left !== null && left <= 0) {
+        return res.status(409).json({ error: 'المخزون 0 — اكتب عدد القطع الجديد أولاً ليظهر المنتج' });
+      }
+      await db.execute({ sql: 'UPDATE products SET is_active = ?, hidden_by_stock = 0 WHERE id = ?', args: [hidden ? 0 : 1, id] });
+    }
+    await syncStockVisibility(id);
+    await logAction(req.user.username, 'تعديل مخزون', `تم تعديل المخزون/الظهور للمنتج ${p.name}`);
+    res.json({ success: true, product: await getProductWithRelations(id) });
+  } catch (err) {
+    if (err instanceof StockError) return res.status(400).json({ error: err.message });
     res.status(500).json({ error: err.message });
   }
 });
@@ -1408,6 +1601,7 @@ app.delete('/api/products/:id', authMiddleware, async (req, res) => {
 // 7) ORDERS
 // ============================================================
 app.post('/api/orders', async (req, res) => {
+  let reserved = new Map();
   try {
     const {
       firstName, lastName, phone1, phone2, wilaya, municipality, address,
@@ -1418,6 +1612,11 @@ app.post('/api/orders', async (req, res) => {
       return res.status(400).json({ error: 'Missing required fields' });
     }
     if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: 'Cart is empty' });
+
+    // ✅ حجز القطع من المخزون قبل تسجيل أي شيء
+    const stockItems = items.map(it => ({ productId: parseInt(it.productId), qty: parseInt(it.qty) || 1 }));
+    if (stockItems.some(it => !it.productId || it.qty < 1)) return res.status(400).json({ error: 'محتوى السلة غير صالح' });
+    reserved = await reserveStock(stockItems, { onlyVisible: true });
 
     let customerId = null;
     const existingCust = await db.execute({ sql: 'SELECT id FROM customers WHERE phone = ?', args: [phone1] });
@@ -1485,10 +1684,12 @@ app.post('/api/orders', async (req, res) => {
 
     for (const pi of preparedItems) {
       await db.execute({
-        sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [orderId, pi.product_id, pi.product_name, pi.color_name, pi.color_hex, pi.age_label, pi.quantity, pi.unit_price, pi.total_price, pi.product_image]
+        sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image, stock_deducted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [orderId, pi.product_id, pi.product_name, pi.color_name, pi.color_hex, pi.age_label, pi.quantity, pi.unit_price, pi.total_price, pi.product_image,
+               reserved.has(parseInt(pi.product_id)) ? pi.quantity : 0]
       });
     }
+    reserved = new Map(); // الطلب سُجّل: القطع أصبحت مرتبطة به
 
     await db.execute({ sql: `INSERT INTO order_status_history (order_id, status, note) VALUES (?, 'pending', 'تم إنشاء الطلب')`, args: [orderId] });
     await db.execute({ sql: `UPDATE customers SET total_orders = total_orders + 1, total_spent = total_spent + ? WHERE id = ?`, args: [total, customerId] });
@@ -1530,6 +1731,8 @@ app.post('/api/orders', async (req, res) => {
 
     res.json({ success: true, orderId: orderNumber, id: orderId, total });
   } catch (err) {
+    if (err instanceof StockError) return res.status(409).json({ error: err.message, code: 'OUT_OF_STOCK', productId: err.productId });
+    for (const [productId, qty] of reserved) await returnStock(productId, qty).catch(() => {});
     console.error('POST /orders:', err);
     await logError(err, req, 'create-order');
     res.status(500).json({ error: err.message });
@@ -1592,11 +1795,16 @@ app.put('/api/orders/:id/status', authMiddleware, async (req, res) => {
     const orderId = orderRes.rows[0].id;
     const orderNumber = orderRes.rows[0].order_number;
     const oldStatus = orderRes.rows[0].status;
+    if (oldStatus === 'cancelled' && status !== 'cancelled') await deductOrderStock(orderId);
     await db.execute({ sql: `UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?`, args: [status, orderId] });
     await db.execute({ sql: `INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, ?, ?)`, args: [orderId, status, req.user.user_id, 'تم التحديث من لوحة التحكم'] });
+    if (status === 'cancelled') await releaseOrderStock(orderId);
     await logAction(req.user.username, 'تغيير حالة طلب', `تم تغيير حالة الطلب ${orderNumber} من ${oldStatus} إلى ${status}`);
     res.json({ success: true });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    if (err instanceof StockError) return res.status(409).json({ error: err.message });
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
@@ -1613,6 +1821,8 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
     const fullOrder = { ...o, items: itemsRes.rows, statusHistory: historyRes.rows };
     await saveToTrash('order', o.order_number, `${o.first_name} ${o.last_name} — ${o.total} د.ج`, fullOrder, req.user);
     await logAction(req.user.username, 'حذف طلب', `تم حذف الطلب ${o.order_number}`);
+    // طلب لم يخرج للتوصيل بعد: قطعه ترجع إلى المخزون
+    if (['pending', 'confirmed'].includes(o.status)) await releaseOrderStock(o.id);
     await db.execute({ sql: 'DELETE FROM orders WHERE id = ?', args: [o.id] });
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -1681,6 +1891,8 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
         result.errors.push({ orderId: orderNumber, error: 'تم إرسال الطلب مسبقاً (رقم التتبع: ' + o.tracking_number + ')' });
         continue;
       }
+
+      if (o.status === 'cancelled') throw new Error('الطلب ملغى — غيّر حالته أولاً قبل إرساله للتوصيل');
 
       const itemsRes = await db.execute({
         sql: 'SELECT * FROM order_items WHERE order_id = ?', args: [o.id]
@@ -1864,11 +2076,22 @@ app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req,
 // ============================================================
 // 8) SETTINGS ✅ يدعم PUT + POST
 // ============================================================
+// 🔒 ما يراه الزائر. أي إعداد غير مذكور هنا (توكن Telegram وEcotrack...) يصل للأدمن فقط
+const PUBLIC_SETTINGS = new Set([
+  'logo', 'storeName', 'phone', 'phones', 'email', 'address',
+  'facebook', 'instagram', 'tiktok', 'whatsapp',
+  'topBarText', 'searchPlaceholder', 'footerCopyright',
+  'girlsCard', 'boysCard', 'categoryCards'
+]);
+
 app.get('/api/settings', async (req, res) => {
   try {
+    const isAdmin = (await getSessionRole(req)) === 'admin';
     const result = await db.execute('SELECT key, value FROM settings');
     const settings = {};
-    for (const row of result.rows) settings[row.key] = row.value;
+    for (const row of result.rows) {
+      if (isAdmin || PUBLIC_SETTINGS.has(row.key)) settings[row.key] = row.value;
+    }
     res.json(settings);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -2059,6 +2282,7 @@ app.get('/api/trash/:id', authMiddleware, adminMiddleware, async (req, res) => {
 });
 
 app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, res) => {
+  let reservedForRestore = new Map();
   try {
     const id = parseInt(req.params.id);
     const result = await db.execute({ sql: 'SELECT * FROM deleted_items WHERE id = ?', args: [id] });
@@ -2080,9 +2304,14 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
         ]
       });
       const newProductId = Number(insertRes.lastInsertRowid);
+      // النسخ القديمة في السلة لا تحتوي hiddenByStock وكان عددها دائماً 0 بلا معنى
+      if (data.hiddenByStock !== undefined) {
+        await setProductStock(newProductId, data.stockQuantity ?? null);
+        await db.execute({ sql: 'UPDATE products SET hidden_by_stock = ? WHERE id = ?', args: [data.hiddenByStock ? 1 : 0, newProductId] });
+      }
       const colorsForSave = (data.colors || []).map(c => ({
         name: c.name, hex: c.hex, comboName: c.comboName || null,
-        partLabel: c.partLabel || null, images: c.images || (c.image ? [c.image] : []),
+        partLabel: c.partLabel || null, images: c.images || (c.image ? [c.image] : []), imagePoses: c.imagePoses || [],
         comboAvailableAges: c.comboAvailableAges || []
       }));
       await saveProductRelations(newProductId, colorsForSave, data.ages || [], data.details || []);
@@ -2091,6 +2320,12 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
     }
 
     if (row.item_type === 'order') {
+      // القطع التي رجعت للمخزون عند الحذف تُخصم من جديد
+      if (['pending', 'confirmed'].includes(data.status)) {
+        const deducted = (data.items || []).filter(it => it.product_id && Number(it.stock_deducted) > 0);
+        reservedForRestore = await reserveStock(deducted.map(it => ({ productId: it.product_id, qty: Number(it.stock_deducted) })));
+      }
+      const stillReserved = new Set(reservedForRestore.keys());
       let orderNumber = data.order_number || `ORD-${Date.now()}`;
       const dupCheck = await db.execute({ sql: 'SELECT id FROM orders WHERE order_number = ?', args: [orderNumber] });
       if (dupCheck.rows.length > 0) orderNumber = `ORD-${Date.now()}-R`;
@@ -2108,10 +2343,12 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
         ]
       });
       const newOrderId = Number(orderRes.lastInsertRowid);
+      reservedForRestore = new Map();
       for (const item of (data.items || [])) {
         await db.execute({
-          sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          args: [newOrderId, item.product_id, item.product_name, item.color_name, item.color_hex, item.age_label, item.quantity, item.unit_price, item.total_price, item.product_image]
+          sql: `INSERT INTO order_items (order_id, product_id, product_name, color_name, color_hex, age_label, quantity, unit_price, total_price, product_image, stock_deducted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [newOrderId, item.product_id, item.product_name, item.color_name, item.color_hex, item.age_label, item.quantity, item.unit_price, item.total_price, item.product_image,
+                 (!['pending', 'confirmed'].includes(data.status) || stillReserved.has(item.product_id)) ? (Number(item.stock_deducted) || 0) : 0]
         });
       }
       await db.execute({ sql: 'DELETE FROM deleted_items WHERE id = ?', args: [id] });
@@ -2143,6 +2380,8 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
 
     res.status(400).json({ error: 'نوع غير مدعوم' });
   } catch (err) {
+    if (err instanceof StockError) return res.status(409).json({ error: err.message });
+    for (const [productId, qty] of reservedForRestore) await returnStock(productId, qty).catch(() => {});
     console.error('restore error:', err);
     res.status(500).json({ error: err.message });
   }
@@ -2298,11 +2537,6 @@ app.delete('/api/backups/:id', authMiddleware, adminMiddleware, async (req, res)
 // ============================================================
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'API endpoint not found' });
-  if (req.path.endsWith('.html')) {
-    return res.sendFile(path.join(__dirname, req.path), (err) => {
-      if (err) res.status(404).send('File not found');
-    });
-  }
   if (req.path.includes('.')) return res.status(404).send('File not found');
   res.sendFile(path.join(__dirname, 'index.html'));
 });
