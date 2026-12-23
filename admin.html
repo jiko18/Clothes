@@ -188,45 +188,14 @@
     .order-more-badge{font-size:.7rem;font-weight:700;color:var(--primary);background:rgba(255,107,129,.1);padding:2px 6px;border-radius:50px}
     .color-card{background:var(--bg);border-radius:14px;padding:16px;margin-bottom:16px;border:2px solid var(--border);transition:border-color .2s,box-shadow .2s}
     .color-card:hover{border-color:rgba(255,107,129,.4);box-shadow:0 4px 20px rgba(255,107,129,.08)}
-    .color-card-header{display:grid;grid-template-columns:1fr auto 42px;gap:12px;align-items:start;padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:14px}
-    .color-name-wrap{display:flex;flex-direction:column;gap:6px;min-width:0}
-    .color-select{width:100%;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:.9rem;font-weight:700;background:var(--card-bg);color:var(--text);height:42px;outline:none;cursor:pointer;transition:all .2s;font-family:inherit}
-    .color-select:hover{border-color:var(--primary)}
-    .color-select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(255,107,129,.12)}
-    .custom-color-name{width:100%;padding:8px 12px;border:1.5px solid var(--primary);border-radius:8px;font-size:.85rem;background:var(--card-bg);color:var(--text);outline:none;height:38px;font-family:inherit;font-weight:600;animation:fadeIn .2s ease}
-    .color-hex-wrap{display:flex;align-items:center;gap:8px;height:42px}
-    .color-hex-wrap input[type="color"]{width:48px;height:42px;padding:2px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:var(--bg)}
     .hex-label{font-size:.78rem;font-weight:800;color:var(--text-gray);direction:ltr;font-family:'Courier New',monospace;min-width:72px;padding:4px 8px;background:var(--card-bg);border:1px solid var(--border);border-radius:6px;text-align:center;letter-spacing:.5px}
-    .color-card-header .remove-btn{width:42px;height:42px;border-radius:8px;border:none;background:rgba(231,76,60,.12);color:var(--danger);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.9rem;transition:all .2s}
-    .color-card-header .remove-btn:hover{background:var(--danger);color:#fff}
     .color-images-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding:8px 12px;background:linear-gradient(135deg,rgba(108,92,231,.08),rgba(255,107,129,.08));border-radius:8px;border-right:3px solid var(--secondary)}
     .color-images-header .header-label{font-size:.85rem;font-weight:800;color:var(--text);display:flex;align-items:center;gap:6px}
     .color-images-header .header-label i{color:var(--secondary);font-size:1rem}
-    .image-count-badge{font-size:.72rem;font-weight:800;background:var(--secondary);color:#fff;padding:3px 12px;border-radius:50px;min-width:70px;text-align:center}
-    .color-images-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px}
-    .color-image-item{background:var(--card-bg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;border:1.5px solid var(--border);position:relative}
-    .color-image-item .image-index-badge{position:absolute;top:-8px;right:-8px;background:var(--primary);color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;border:2px solid var(--card-bg);box-shadow:0 2px 8px rgba(0,0,0,.15);z-index:1}
     .color-image-preview{width:100%;height:110px;border-radius:6px;background:var(--bg);overflow:hidden;display:flex;align-items:center;justify-content:center;border:1px dashed var(--border)}
     .color-image-preview img,.color-image-preview video{width:100%;height:100%;object-fit:cover}
     .color-image-preview .placeholder{font-size:.72rem;color:var(--text-gray);text-align:center;padding:8px}
     .color-image-preview .video-badge{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.7);color:#fff;font-size:.65rem;padding:2px 6px;border-radius:4px}
-    .color-image-actions{display:flex;gap:4px}
-    .color-image-actions input[type="url"]{flex:1;min-width:0;padding:6px 8px;font-size:.72rem;border-radius:6px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);direction:ltr;outline:none}
-    .color-image-actions input[type="url"]:focus{border-color:var(--primary)}
-    .color-image-actions .mini-btn{width:30px;height:30px;border-radius:6px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0;transition:all .2s}
-    .mini-btn-upload{background:rgba(108,92,231,.12);color:var(--secondary)}
-    .mini-btn-upload:hover{background:var(--secondary);color:#fff}
-    .mini-btn-remove{background:rgba(231,76,60,.12);color:var(--danger)}
-    .mini-btn-remove:hover{background:var(--danger);color:#fff}
-    .mini-btn-main{background:rgba(254,202,87,.2);color:#b8860b}
-    .mini-btn-main:hover{background:#feca57;color:#2d3436}
-    .mini-btn-main.is-main{background:#feca57;color:#2d3436;cursor:default}
-    .add-image-card{min-height:175px;border:3px dashed var(--primary);border-radius:10px;background:rgba(255,107,129,.04);color:var(--primary);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-family:inherit;font-weight:800;font-size:.88rem;transition:all .25s ease;padding:16px;text-align:center}
-    .add-image-card:hover{background:var(--primary);color:#fff;transform:translateY(-3px);box-shadow:0 10px 24px rgba(255,107,129,.35);border-style:solid}
-    .add-image-card i{font-size:2.4rem;transition:transform .3s ease}
-    .add-image-card:hover i{transform:scale(1.15) rotate(90deg)}
-    .add-image-card span{display:block;font-size:.9rem;font-weight:800}
-    .add-image-card small{display:block;font-size:.7rem;opacity:.75;font-weight:600;line-height:1.4}
     .add-color-btn{width:100%;padding:14px;border-radius:10px;border:2px dashed var(--secondary);background:rgba(108,92,231,.05);color:var(--secondary);cursor:pointer;font-size:.95rem;font-weight:800;transition:all .25s ease;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
     .add-color-btn:hover{background:var(--secondary);color:#fff;border-style:solid;transform:translateY(-2px);box-shadow:0 8px 20px rgba(108,92,231,.3)}
     .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);background:#2d3436;color:#fff;padding:14px 28px;border-radius:50px;font-size:.9rem;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.3);z-index:10000;opacity:0;transition:all .35s ease;pointer-events:none;display:flex;align-items:center;gap:10px}
@@ -288,6 +257,63 @@
     .loading-overlay.show{display:flex}
     .spinner{width:52px;height:52px;border:5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
+    /* سويتش الإخفاء + المخزون */
+    .sw{position:relative;display:inline-block;width:50px;height:28px;flex-shrink:0;cursor:pointer}
+    .sw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:1}
+    .sw span{position:absolute;inset:0;border-radius:50px;background:#b2bec3;transition:background .2s;pointer-events:none}
+    .sw span::after{content:'';position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .2s}
+    .sw input:checked + span{background:var(--danger)}
+    .sw input:checked + span::after{transform:translateX(-22px)}
+    .sw input:disabled{cursor:not-allowed}
+    .sw input:focus-visible + span{outline:3px solid rgba(108,92,231,.5);outline-offset:2px}
+    .sw-cell{display:inline-flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;font-size:.76rem;font-weight:700}
+    .is-visible-txt{color:var(--success)}.is-hidden-txt{color:var(--danger)}
+    .stock-cell{display:flex;flex-direction:column;gap:3px;font-size:.7rem;font-weight:700;color:var(--text-gray)}
+    .stock-cell input{width:84px;padding:7px 8px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-weight:800;font-size:.9rem;text-align:center;outline:none}
+    .stock-cell input:focus{border-color:var(--primary)}
+    .stock-cell.low{color:var(--warning)}.stock-cell.low input{border-color:var(--warning)}
+    .stock-cell.out{color:var(--danger)}.stock-cell.out input{border-color:var(--danger)}
+    .fg-hint{font-size:.74rem;color:var(--text-gray);margin-top:6px;line-height:1.7}
+    .hide-row{display:flex;align-items:center;gap:12px;padding:8px 14px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);font-size:.86rem;font-weight:700;min-height:46px}
+    /* بطاقة اللون والصور المبسطة */
+    .cc-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+    .cc-color{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 12px;border:1.5px solid var(--border);border-radius:12px;background:var(--card-bg);color:var(--text);cursor:pointer;font-family:inherit;text-align:right;transition:border-color .2s}
+    .cc-color:hover{border-color:var(--primary)}
+    .cc-color .dot{width:38px;height:38px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+    .cc-color .dot.none{border-style:dashed;border-color:var(--primary);background:none !important}
+    .cc-color b{flex:1;min-width:0;font-size:1rem;font-weight:800;overflow-wrap:anywhere}
+    .cc-color em{font-style:normal;font-size:.8rem;font-weight:700;color:var(--primary);white-space:nowrap}
+    .cc-del{width:42px;height:42px;border-radius:10px;border:none;background:rgba(231,76,60,.12);color:var(--danger);cursor:pointer;flex-shrink:0}
+    .cc-del:hover{background:var(--danger);color:#fff}
+    .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+    .mt{border-radius:12px;border:1.5px solid var(--border);background:var(--card-bg);padding:8px;display:flex;flex-direction:column;gap:8px;position:relative}
+    .mt .color-image-preview{height:150px;border-style:solid}
+    .mt select{width:100%;padding:7px 8px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:inherit;font-size:.82rem;font-weight:800;cursor:pointer}
+    .mt-first{position:absolute;top:14px;right:14px;z-index:2;background:#feca57;color:#2d3436;font-size:.66rem;font-weight:800;padding:3px 9px;border-radius:50px;pointer-events:none}
+    .mt-btns{display:flex;gap:6px}
+    .mt-btns button{flex:1;padding:7px 4px;border:none;border-radius:8px;font-family:inherit;font-size:.76rem;font-weight:800;cursor:pointer;background:rgba(108,92,231,.12);color:var(--secondary)}
+    .mt-btns button.del{background:rgba(231,76,60,.12);color:var(--danger)}
+    .mt-btns button:hover{filter:brightness(.92)}
+    .mt-empty{min-height:190px;border:2px dashed var(--border);border-radius:12px;background:transparent;color:var(--text-gray);cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;transition:all .2s}
+    .mt-empty:hover{border-color:var(--primary);color:var(--primary);background:rgba(255,107,129,.05)}
+    .mt-empty i{font-size:1.8rem}.mt-empty b{font-size:.92rem;font-weight:800;color:var(--text)}.mt-empty small{font-size:.74rem;font-weight:600;text-align:center}
+    .mt-empty.more{border-color:var(--secondary);color:var(--secondary)}
+    .mt-link{margin-top:10px;border:none;background:none;color:var(--text-gray);font-family:inherit;font-size:.76rem;font-weight:700;cursor:pointer;text-decoration:underline}
+    .mt-link:hover{color:var(--primary)}
+    .colors-empty{padding:22px 14px;text-align:center;color:var(--text-gray);font-weight:700;font-size:.88rem;line-height:1.9}
+    /* نافذة اختيار اللون */
+    #colorPickerModal{z-index:1500}
+    #colorPickerModal .modal{max-width:600px}
+    .cp-title{font-size:.8rem;font-weight:800;color:var(--text-gray);margin:16px 0 8px}
+    .cp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+    .cp-item{border:2px solid transparent;border-radius:12px;background:var(--bg);padding:10px 4px;cursor:pointer;font-family:inherit;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.76rem;font-weight:700}
+    .cp-item:hover,.cp-item:focus-visible{border-color:var(--primary);outline:none}
+    .cp-item.current{border-color:var(--secondary)}
+    .cp-item:disabled{opacity:.4;cursor:not-allowed;border-color:transparent}
+    .cp-item i{width:40px;height:40px;border-radius:50%;border:2px solid var(--border);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+    .cp-custom{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .cp-custom input[type="color"]{width:52px;height:44px;padding:2px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);cursor:pointer}
+    .cp-custom input[type="text"]{flex:1;min-width:140px;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-family:inherit;font-weight:700}
     .color-search-wrap{position:relative;z-index:1}
     .color-search-wrap:focus-within{z-index:300}
     .color-search-icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text-gray);font-size:.8rem;pointer-events:none;z-index:1}
@@ -335,15 +361,13 @@
       .main-content{padding:20px 16px}
       .main-header{padding:14px 16px}
       .form-grid{grid-template-columns:1fr}
-      .color-card-header{grid-template-columns:1fr auto 42px;gap:8px}
       .hex-label{min-width:60px;font-size:.7rem;padding:3px 6px}
-      .color-images-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+      .mt-grid{grid-template-columns:1fr 1fr;gap:8px}
+      .mt{padding:6px}
+      .mt .color-image-preview{height:120px}
+      .color-card,.combo-card{padding:10px}
       .order-info-grid{grid-template-columns:1fr}
       .theme-legend-grid{grid-template-columns:1fr}
-    }
-    @media (max-width:640px){
-      .color-card-header{grid-template-columns:1fr 42px;grid-template-areas:"name remove" "hex hex";gap:8px}
-      .color-name-wrap{grid-area:name}.color-hex-wrap{grid-area:hex;justify-content:flex-end}.color-card-header .remove-btn{grid-area:remove}
     }
     .delivery-search-wrap{position:relative;max-width:320px;margin-bottom:16px}
     .delivery-search-wrap i{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text-gray)}
@@ -370,18 +394,12 @@
     .combo-header input{flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-family:inherit;font-weight:700;outline:none}
     .combo-header .remove-btn{width:38px;height:38px;border-radius:8px;border:none;background:rgba(231,76,60,.12);color:var(--danger);cursor:pointer;display:flex;align-items:center;justify-content:center}
     .part-card{background:var(--card-bg);border-radius:10px;padding:12px;margin-bottom:10px;border:1.5px solid var(--border)}
-    .part-color-row{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;margin-bottom:10px}
-    .part-color-row input[type="color"]{width:44px;height:38px;padding:2px;border:1.5px solid var(--border);border-radius:6px;cursor:pointer;background:var(--bg)}
-    .combo-images-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:10px}
     .add-part-btn{width:100%;padding:8px;border:2px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-gray);font-family:inherit;font-weight:700;font-size:.82rem;cursor:pointer;margin-top:8px}
     .add-part-btn:hover{border-color:var(--secondary);color:var(--secondary)}
     .part-card-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed var(--border);}
     .part-index{font-size:.78rem;font-weight:800;color:var(--secondary);background:rgba(108,92,231,.12);padding:3px 10px;border-radius:50px;}
     .part-label-input{flex:1;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-family:inherit;font-weight:700;font-size:.85rem;outline:none;}
     .part-label-input:focus{border-color:var(--secondary);box-shadow:0 0 0 3px rgba(108,92,231,.15);}
-    .part-color-search-block{margin-bottom:10px;}
-    .part-color-label{display:block;font-size:.8rem;font-weight:700;color:var(--text-gray);margin-bottom:6px;}
-    .part-color-label i{color:var(--secondary);margin-left:4px;}
     .order-prod-thumb{cursor:zoom-in;transition:transform .2s}
     .order-prod-thumb:hover{transform:scale(1.15);border-color:var(--primary)}
     .order-item-img{cursor:zoom-in;transition:transform .2s}
@@ -965,6 +983,18 @@
           <div class="fg"><label>السعر الحالي (د.ج) *</label><input type="number" id="pPrice" min="0" placeholder="3200"></div>
           <div class="fg"><label>السعر القديم (د.ج)</label><input type="number" id="pOldPrice" min="0" placeholder="اتركه فارغاً إن لم يوجد"></div>
           <div class="fg">
+            <label for="pStock"><i class="fa-solid fa-boxes-stacked"></i> عدد القطع في المخزون</label>
+            <input type="number" id="pStock" min="0" step="1" inputmode="numeric" placeholder="مثال: 30" oninput="onStockInput()">
+            <div class="fg-hint"><i class="fa-solid fa-lock"></i> تراه أنت فقط، لا يظهر للزبون. ينقص تلقائياً مع كل طلب، وعند 0 يختفي المنتج من الموقع. اتركه فارغاً إذا كنت لا تريد تحديد عدد.</div>
+          </div>
+          <div class="fg">
+            <label for="pHidden"><i class="fa-solid fa-eye-slash"></i> إخفاء المنتج من الموقع</label>
+            <div class="hide-row">
+              <span class="sw"><input type="checkbox" role="switch" id="pHidden" onchange="updateHiddenText()"><span></span></span>
+              <span id="pHiddenText"></span>
+            </div>
+          </div>
+          <div class="fg">
             <label><i class="fa-solid fa-tag"></i> الشارة</label>
             <select id="pBadge" onchange="onBadgeSelectChange()" style="width:100%;padding:11px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:.9rem;background:var(--bg);color:var(--text);font-family:inherit;">
               <option value="">بدون شارة</option>
@@ -1026,7 +1056,7 @@
           <div id="colorsList"></div>
           <div id="combosList" style="display:none;"></div>
           <button type="button" class="add-color-btn" id="addColorBtn" onclick="addColorRow()">
-            <i class="fa-solid fa-plus-circle"></i> إضافة لون جديد للمنتج
+            <i class="fa-solid fa-plus-circle"></i> <span id="addColorText">إضافة لون آخر</span>
           </button>
           <button type="button" class="add-color-btn" id="addComboBtn" onclick="addCombo()" style="display:none;">
             <i class="fa-solid fa-plus"></i> إضافة طقم/تركيبة جديدة
@@ -1036,6 +1066,25 @@
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="closeProductModal()">إلغاء</button>
         <button class="btn btn-primary" onclick="saveProduct()" id="saveProductBtn"><i class="fa-solid fa-check"></i> حفظ المنتج</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="colorPickerModal">
+    <div class="modal">
+      <div class="modal-header"><h3><i class="fa-solid fa-palette"></i> اضغط على اللون</h3><button class="modal-close" onclick="closeColorPicker()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-body">
+        <div class="color-search-wrap">
+          <i class="fa-solid fa-magnifying-glass color-search-icon"></i>
+          <input type="text" class="color-search" id="cpSearch" placeholder="أو اكتب اسم اللون..." autocomplete="off" oninput="renderColorPicker()">
+        </div>
+        <div id="cpList"></div>
+        <div class="cp-title">لم تجد اللون؟ اصنعه بنفسك</div>
+        <div class="cp-custom">
+          <input type="color" id="cpHex" value="#cccccc" title="اختر درجة اللون">
+          <input type="text" id="cpName" placeholder="اسم اللون">
+          <button type="button" class="btn btn-primary" onclick="pickCustomColor()"><i class="fa-solid fa-check"></i> استخدام</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1459,6 +1508,7 @@
       document.getElementById('headerTitle').textContent = info.title;
       document.getElementById('headerIcon').className = `fa-solid fa-${info.icon}`;
       document.getElementById('sidebar').classList.remove('open');
+      if (viewName === 'products' && authToken) refreshProducts();
       if (viewName === 'delivery') loadDeliveryAll().catch(() => {});
       if (viewName === 'users') loadUsers().catch(() => {});
       if (viewName === 'trash') loadTrash().catch(() => {});
@@ -1793,6 +1843,7 @@
         renderDashboard();
         renderOrdersView();
         showToast('تم تحديث حالة الطلب ✓');
+        refreshProducts(); // الإلغاء يُرجع القطع للمخزون
       } catch (err) {
         showToast(`فشل تحديث الحالة: ${err.message || 'خطأ غير معروف'}`, 'error');
         try {
@@ -1814,6 +1865,7 @@
         data.orders = data.orders.filter(o => o.orderId !== orderId);
         renderDashboard(); renderOrdersView(); closeOrderDetails();
         showToast('تم حذف الطلب ✓', 'info');
+        refreshProducts();
       } catch (err) { showToast(err.message || 'فشل حذف الطلب', 'error'); }
       finally { showLoading(false); }
     }
@@ -2138,7 +2190,7 @@
       if (query) products = products.filter(p => (p.name||'').toLowerCase().includes(query) || (p.categoryLabel||'').toLowerCase().includes(query) || (p.category||'').toLowerCase().includes(query));
       const wrap = document.getElementById('productsTableWrap');
       if (!products.length) { wrap.innerHTML = `<div class="empty-state"><i class="fa-solid fa-box-open"></i><p>لا توجد منتجات</p></div>`; return; }
-      wrap.innerHTML = `<table><thead><tr><th>الصورة</th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>الخصم</th><th>الألوان / الصور</th><th>إجراءات</th></tr></thead><tbody>
+      wrap.innerHTML = `<table><thead><tr><th>الصورة</th><th>الاسم</th><th>الفئة</th><th>السعر</th><th>الخصم</th><th>الألوان / الصور</th><th>المخزون</th><th>إخفاء من الموقع</th><th>إجراءات</th></tr></thead><tbody>
         ${products.map(p => {
           const thumb = getProductThumb(p);
           const uniqueImgs = new Set();
@@ -2150,18 +2202,28 @@
             else thumbHtml = `<img class="table-img" src="${escapeAttr(thumb)}" data-media-url="${escapeAttr(thumb)}" alt="" onerror="this.style.opacity=0.3">`;
           } else thumbHtml = `<div class="table-img" style="display:flex;align-items:center;justify-content:center;color:var(--text-gray);">-</div>`;
           const isHidden = !!p.hidden;
-          const rowStyle = isHidden ? 'opacity:.55;background:rgba(231,76,60,0.05);' : '';
-          const hiddenBadge = isHidden ? ` <span class="status-badge" style="background:rgba(231,76,60,0.15);color:var(--danger);font-size:.65rem;margin-right:6px;vertical-align:middle;"><i class="fa-solid fa-eye-slash"></i> مخفي</span>` : '';
+          const rowStyle = isHidden ? 'background:rgba(231,76,60,0.06);' : '';
+          const stock = p.stockQuantity;
+          const hasStock = stock !== null && stock !== undefined;
+          const stockClass = !hasStock ? '' : stock <= 0 ? 'out' : stock <= 5 ? 'low' : '';
+          const stockText = !hasStock ? 'بدون عدد محدد' : stock <= 0 ? 'نفد المخزون' : stock <= 5 ? 'كمية قليلة' : 'قطعة';
           return `<tr style="${rowStyle}">
             <td>${thumbHtml}</td>
-            <td style="font-weight:700;">${escapeHtml(p.name)}${hiddenBadge}</td>
+            <td style="font-weight:700;">${escapeHtml(p.name)}</td>
             <td><span class="status-badge" style="background:rgba(108,92,231,0.12); color:var(--secondary);">${escapeHtml(p.categoryLabel)}</span></td>
             <td style="font-weight:800; color:var(--primary-dark);">${p.price.toLocaleString()} د.ج</td>
             <td style="font-size:0.82rem;">${p.oldPrice ? p.oldPrice.toLocaleString() + ' د.ج' : '-'}</td>
             <td><span style="font-weight:700;">${p.colors.length} لون</span> <span style="font-size:0.75rem; color:var(--text-gray);">(${totalImages} صورة)</span></td>
+            <td><div class="stock-cell ${stockClass}">
+              <input type="number" id="stockInput-${p.id}" min="0" step="1" inputmode="numeric" value="${hasStock ? stock : ''}" placeholder="—" aria-label="عدد القطع في المخزون" onchange="saveQuickStock(${p.id}, this)" onkeydown="if(event.key==='Enter')this.blur()">
+              ${stockText}
+            </div></td>
+            <td><div class="sw-cell">
+              <span class="sw"><input type="checkbox" role="switch" ${isHidden ? 'checked' : ''} aria-label="إخفاء المنتج من الموقع" onchange="toggleProductVisibility(${p.id}, this.checked)"><span></span></span>
+              <span class="${isHidden ? 'is-hidden-txt' : 'is-visible-txt'}">${isHidden ? 'مخفي' : 'ظاهر'}</span>
+            </div></td>
             <td><div class="row-actions">
               <button class="icon-btn icon-btn-edit" onclick="openProductModal(${p.id})" title="تعديل"><i class="fa-solid fa-pen"></i></button>
-              <button class="icon-btn" onclick="toggleProductVisibility(${p.id})" title="${isHidden ? 'إظهار في المتجر' : 'إخفاء من المتجر'}" style="background:${isHidden ? 'rgba(0,184,148,0.12)' : 'rgba(243,156,18,0.12)'};color:${isHidden ? 'var(--success)' : 'var(--warning)'};"><i class="fa-solid fa-${isHidden ? 'eye' : 'eye-slash'}"></i></button>
               <button class="icon-btn icon-btn-del" onclick="deleteProduct(${p.id})" title="حذف"><i class="fa-solid fa-trash"></i></button>
             </div></td>
           </tr>`;
@@ -2190,27 +2252,41 @@
       }
     }, true);
 
-    async function toggleProductVisibility(id) {
-      const prod = data.products.find(x => x.id === id);
-      if (!prod) return;
-      const newHidden = !prod.hidden;
-      const payload = {
-        name: prod.name, category: prod.category, categoryLabel: prod.categoryLabel, gender: prod.gender,
-        price: prod.price, oldPrice: prod.oldPrice, hidden: newHidden,
-        badge: prod.badge || null, badgeColor: prod.badgeColor, badgeColorName: prod.badgeColorName,
-        badgeType: prod.badgeType, description: prod.description, isSet: prod.isSet,
-        details: prod.details || [], ages: prod.ages || [], colors: prod.colors || [], combos: prod.combos || []
-      };
+    // تعديل سريع (العدد أو السويتش) دون المساس بباقي بيانات المنتج
+    async function quickUpdateProduct(id, body, successMsg) {
+      showLoading(true);
       try {
-        showLoading(true);
-        await apiJSON(`/api/products/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
-        const freshProducts = await apiJSON('/api/products?include_hidden=1');
-        data.products = freshProducts;
-        renderProductsTable();
-        showToast(newHidden ? '✓ تم إخفاء المنتج من المتجر' : '✓ تم إظهار المنتج في المتجر', newHidden ? 'info' : 'success');
+        const result = await apiJSON(`/api/products/${id}/stock`, { method: 'PATCH', body: JSON.stringify(body) });
+        data.products = data.products.map(p => p.id === id ? result.product : p);
+        showToast(successMsg(result.product));
+        return true;
       } catch (err) {
-        showToast(err.message || 'فشل تحديث حالة المنتج', 'error');
-      } finally { showLoading(false); }
+        showToast(err.message || 'فشل تحديث المنتج', 'error');
+        return false;
+      } finally {
+        renderProductsTable();
+        showLoading(false);
+      }
+    }
+    async function toggleProductVisibility(id, hidden) {
+      const ok = await quickUpdateProduct(id, { hidden }, () => hidden ? 'تم إخفاء المنتج من الموقع' : 'المنتج ظاهر الآن في الموقع');
+      const p = data.products.find(x => x.id === id);
+      if (!ok && !hidden && p && p.stockQuantity === 0) document.getElementById(`stockInput-${id}`)?.focus();
+    }
+    function saveQuickStock(id, input) {
+      if (input.validity.badInput || (input.value !== '' && !/^\d+$/.test(input.value))) {
+        showToast('اكتب عدداً صحيحاً (0 أو أكثر)', 'error');
+        renderProductsTable();
+        return;
+      }
+      quickUpdateProduct(id, { stockQuantity: input.value === '' ? null : Number(input.value) }, (p) =>
+        p.stockQuantity === null ? 'المنتج الآن بدون عدد محدد'
+        : p.stockQuantity === 0 ? 'المخزون 0 — تم إخفاء المنتج من الموقع'
+        : `المخزون الآن: ${p.stockQuantity} قطعة${p.hidden ? ' (المنتج ما زال مخفياً)' : ''}`);
+    }
+    async function refreshProducts() {
+      try { data.products = await apiJSON('/api/products?include_hidden=1'); renderProductsTable(); }
+      catch (e) { console.warn('products refresh failed', e); }
     }
 
     async function deleteProduct(id) {
@@ -2398,189 +2474,225 @@
     function removeDetailRow(i) { detailRows.splice(i, 1); renderDetailsRows(); }
 
     // ============================================================
+    // COLOR PICKER — نافذة واحدة لاختيار اللون بضغطة
+    // ============================================================
+    const COMMON_COLORS = ['أسود','أبيض','رمادي','أحمر','وردي','برتقالي','أصفر','أخضر','أزرق','كحلي','أزرق سماوي','بنفسجي','بني','بيج','كريمي','خمري','زيتي','ذهبي'];
+    let colorPicker = { current: '', used: [], onPick: null };
+
+    function openColorPicker(current, used, onPick) {
+      colorPicker = { current: current?.name || '', used, onPick };
+      const isCustom = current?.name && !isPredefinedColor(current.name);
+      document.getElementById('cpSearch').value = '';
+      document.getElementById('cpName').value = isCustom ? current.name : '';
+      document.getElementById('cpHex').value = /^#[0-9a-f]{6}$/i.test(current?.hex || '') ? current.hex : '#cccccc';
+      renderColorPicker();
+      const modal = document.getElementById('colorPickerModal');
+      modal.classList.add('show');
+      modal.querySelector('.modal').scrollTop = 0;
+    }
+    function closeColorPicker() { document.getElementById('colorPickerModal').classList.remove('show'); }
+    function renderColorPicker() {
+      const q = document.getElementById('cpSearch').value.trim();
+      const grid = (list) => `<div class="cp-grid">${list.map(pc => {
+        const used = colorPicker.used.includes(pc.name);
+        return `<button type="button" class="cp-item ${pc.name === colorPicker.current ? 'current' : ''}" data-color-name="${escapeAttr(pc.name)}" ${used ? 'disabled title="مضاف من قبل"' : ''}><i style="background:${pc.hex}"></i>${escapeHtml(pc.name)}</button>`;
+      }).join('')}</div>`;
+      let html;
+      if (q) {
+        const found = PREDEFINED_COLORS.map(pc => ({ pc, score: scoreColorMatch(q, pc.name) })).filter(x => x.score >= 0).sort((a, b) => b.score - a.score).map(x => x.pc);
+        html = found.length ? `<div class="cp-title">نتائج البحث</div>${grid(found)}` : '<div class="color-no-match">لا يوجد لون بهذا الاسم — يمكنك صنعه من الأسفل</div>';
+      } else {
+        html = `<div class="cp-title">الأكثر استخداماً</div>${grid(COMMON_COLORS.map(getPredefinedColor))}
+                <div class="cp-title">درجات أخرى</div>${grid(PREDEFINED_COLORS.filter(pc => !COMMON_COLORS.includes(pc.name)))}`;
+      }
+      document.getElementById('cpList').innerHTML = html;
+    }
+    function finishColorPick(name, hex) {
+      const cb = colorPicker.onPick;
+      closeColorPicker();
+      if (cb) cb({ name, hex });
+    }
+    function pickCustomColor() {
+      const name = document.getElementById('cpName').value.trim();
+      if (!name) { showToast('اكتب اسم اللون', 'error'); document.getElementById('cpName').focus(); return; }
+      if (colorPicker.used.includes(name)) { showToast('هذا اللون مضاف من قبل', 'error'); return; }
+      finishColorPick(name, document.getElementById('cpHex').value);
+    }
+    document.getElementById('cpList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-color-name]');
+      if (!btn || btn.disabled) return;
+      const pc = getPredefinedColor(btn.dataset.colorName);
+      finishColorPick(pc.name, pc.hex);
+    });
+    document.getElementById('colorPickerModal').addEventListener('click', (e) => { if (e.target.id === 'colorPickerModal') closeColorPicker(); });
+    function colorButtonHtml(color, onclick) {
+      return `<button type="button" class="cc-color" onclick="${onclick}">
+        <span class="dot ${color.name ? '' : 'none'}" style="background:${escapeAttr(color.hex || '#cccccc')}"></span>
+        <b>${escapeHtml(color.name || 'اختر اللون')}</b><em>${color.name ? 'تغيير اللون' : 'اضغط هنا'}</em>
+      </button>`;
+    }
+
+    // ============================================================
+    // MEDIA — صور وفيديوهات اللون أو الطقم: [{ url, pose }]
+    // ============================================================
+    const POSES = [
+      { key: 'front', label: 'من الأمام' },
+      { key: 'back', label: 'من الخلف' },
+      { key: 'side', label: 'من الجانب' }
+    ];
+    function toMedia(images, poses) {
+      const media = (images || []).map((url, i) => ({ url, pose: (poses || [])[i] || '' })).filter(m => m.url && m.url.trim());
+      // المنتجات القديمة لا تحمل وضعيات: نرتبها حسب ترتيبها الحالي
+      const legacy = !media.some(m => m.pose);
+      media.forEach((m, i) => { if (!m.pose) m.pose = (legacy && POSES[i]) ? POSES[i].key : 'other'; });
+      return media;
+    }
+    function orderedMedia(media) {
+      const rank = (m) => { const i = POSES.findIndex(p => p.key === m.pose); return i < 0 ? POSES.length : i; };
+      return [...(media || [])].sort((a, b) => rank(a) - rank(b));
+    }
+    function mediaOwner(kind, ci) { return (kind === 'combo' ? comboRows : colorRows)[ci]; }
+    function renderMediaOwner(kind) { if (kind === 'combo') renderCombosRows(); else renderColorsRows(); }
+
+    function mediaTileHtml(kind, ci, m, isFirst) {
+      const mi = mediaOwner(kind, ci).media.indexOf(m);
+      const preview = isVideoUrl(m.url)
+        ? `<video src="${escapeAttr(m.url)}" muted preload="metadata"></video><span class="video-badge"><i class="fa-solid fa-video"></i> فيديو</span>`
+        : `<img src="${escapeAttr(m.url)}" alt="" onerror="this.parentElement.innerHTML='<span class=\\'placeholder\\'>تعذّر عرض الصورة</span>'">`;
+      return `<div class="mt">
+        ${isFirst ? '<span class="mt-first"><i class="fa-solid fa-star"></i> تظهر أولاً</span>' : ''}
+        <div class="color-image-preview" data-media-url="${escapeAttr(m.url)}">${preview}</div>
+        <select onchange="setMediaPose('${kind}', ${ci}, ${mi}, this.value)" aria-label="وضعية الصورة">
+          ${POSES.map(p => `<option value="${p.key}" ${m.pose === p.key ? 'selected' : ''}>${p.label}</option>`).join('')}
+          <option value="other" ${m.pose === 'other' ? 'selected' : ''}>أخرى</option>
+        </select>
+        <div class="mt-btns">
+          <button type="button" onclick="replaceMedia('${kind}', ${ci}, ${mi})"><i class="fa-solid fa-rotate"></i> تغيير</button>
+          <button type="button" class="del" onclick="removeMedia('${kind}', ${ci}, ${mi})"><i class="fa-solid fa-trash"></i> حذف</button>
+        </div>
+      </div>`;
+    }
+    function mediaGridHtml(kind, ci) {
+      const media = mediaOwner(kind, ci).media;
+      const first = orderedMedia(media)[0];
+      const slots = POSES.map(p => {
+        const m = media.find(x => x.pose === p.key);
+        if (m) return mediaTileHtml(kind, ci, m, m === first);
+        return `<button type="button" class="mt-empty" onclick="addMedia('${kind}', ${ci}, '${p.key}')">
+          <i class="fa-solid fa-camera"></i><b>${p.label}</b><small>اضغط لإضافة الصورة</small></button>`;
+      }).join('');
+      const others = media.filter(m => m.pose === 'other').map(m => mediaTileHtml(kind, ci, m, m === first)).join('');
+      return `<div class="mt-grid">${slots}${others}
+        <button type="button" class="mt-empty more" onclick="addMedia('${kind}', ${ci}, 'other')">
+          <i class="fa-solid fa-photo-film"></i><b>صور أو فيديو</b><small>يمكنك اختيار عدة ملفات معاً</small></button>
+      </div>
+      <button type="button" class="mt-link" onclick="addMediaByLink('${kind}', ${ci})">لديّ رابط صورة أو فيديو</button>`;
+    }
+    function placeMedia(owner, url, pose) {
+      const taken = pose !== 'other' && owner.media.some(m => m.pose === pose);
+      owner.media.push({ url, pose: taken ? 'other' : pose });
+    }
+    function addMedia(kind, ci, pose) {
+      const owner = mediaOwner(kind, ci);
+      triggerImageUpload((url) => { placeMedia(owner, url, pose); renderMediaOwner(kind); }, pose === 'other');
+    }
+    function addMediaByLink(kind, ci) {
+      const url = (prompt('ألصق رابط الصورة أو الفيديو:') || '').trim();
+      if (!url) return;
+      if (!/^https?:\/\/\S+$/i.test(url)) { showToast('الرابط يجب أن يبدأ بـ https://', 'error'); return; }
+      const owner = mediaOwner(kind, ci);
+      const free = POSES.find(p => !owner.media.some(m => m.pose === p.key));
+      placeMedia(owner, url, free && !isVideoUrl(url) ? free.key : 'other');
+      renderMediaOwner(kind);
+    }
+    function replaceMedia(kind, ci, mi) {
+      const m = mediaOwner(kind, ci).media[mi];
+      triggerImageUpload((url) => { m.url = url; renderMediaOwner(kind); });
+    }
+    function removeMedia(kind, ci, mi) {
+      mediaOwner(kind, ci).media.splice(mi, 1);
+      renderMediaOwner(kind);
+    }
+    // إذا كانت الوضعية مشغولة بصورة أخرى تتبادل الصورتان مكانيهما
+    function setMediaPose(kind, ci, mi, pose) {
+      const media = mediaOwner(kind, ci).media;
+      const m = media[mi];
+      const holder = pose !== 'other' && media.find(x => x !== m && x.pose === pose);
+      if (holder) holder.pose = m.pose;
+      m.pose = pose;
+      renderMediaOwner(kind);
+    }
+    // رفع الملفات الجديدة واحداً واحداً قبل الحفظ، حتى لا يصبح طلب الحفظ ضخماً
+    async function uploadPendingMedia(rows, onProgress) {
+      const pending = rows.flatMap(row => row.media).filter(m => m.url.startsWith('data:'));
+      for (let i = 0; i < pending.length; i++) {
+        onProgress(i + 1, pending.length);
+        try {
+          const up = await apiJSON('/api/upload', { method: 'POST', body: JSON.stringify({ file: pending[i].url, folder: 'babyshop/products' }) });
+          if (up.url) pending[i].url = up.url;
+        } catch (err) {
+          if (pending[i].url.length > 4000000) throw new Error('تعذّر رفع أحد الملفات لأن حجمه كبير — جرّب ملفاً أصغر');
+          console.warn('upload failed, server will retry on save:', err); // السيرفر يعيد محاولة الرفع عند الحفظ
+        }
+      }
+    }
+
+    // ============================================================
     // COLOR ROWS
     // ============================================================
-    function onColorSelectChange(ci, value) {
-      if (!colorRows[ci]) return;
-      if (value === '__custom__') {
-        colorRows[ci].name = '';
-        renderColorsRows();
-        setTimeout(() => { const card = document.querySelector(`.color-card[data-color-index="${ci}"]`); const input = card?.querySelector('.custom-color-name'); if (input) input.focus(); }, 60);
-        return;
-      }
-      if (value) {
-        colorRows[ci].name = value;
-        const p = getPredefinedColor(value);
-        if (p) colorRows[ci].hex = p.hex;
-      } else colorRows[ci].name = '';
-      renderColorsRows();
-    }
-    function onColorHexChange(ci, hex) {
-      if (!colorRows[ci]) return;
-      colorRows[ci].hex = hex;
-      const card = document.querySelector(`.color-card[data-color-index="${ci}"]`);
-      if (card) { const h = card.querySelector('.hex-label'); if (h) h.textContent = hex.toUpperCase(); }
-    }
-    function onCustomNameInput(ci, value) { if (colorRows[ci]) colorRows[ci].name = value; }
-
-    function filterColorOptions(ci, query) {
-      const sugg = document.getElementById(`colorSuggestions-${ci}`);
-      if (!sugg) return;
-      const q = (query || '').trim();
-      if (!q) { sugg.classList.remove('open'); sugg.innerHTML = ''; return; }
-      const scored = PREDEFINED_COLORS.map(pc => ({ pc, score: scoreColorMatch(q, pc.name) })).filter(x => x.score >= 0).sort((a, b) => b.score - a.score).slice(0, 40);
-      let html = '';
-      if (scored.length === 0) {
-        html += '<div class="color-no-match"><i class="fa-solid fa-magnifying-glass"></i> لا توجد ألوان مطابقة — جرّب كتابة مختلفة</div>';
-      } else {
-        html += scored.map(({pc}) => `
-          <button type="button" class="color-suggestion-chip" onclick="selectColorFromSuggestion(${ci}, '${escapeAttr(pc.name)}')">
-            <span class="chip-swatch" style="background:${pc.hex};"></span>
-            <span>${escapeHtml(pc.name)}</span>
-            <span class="chip-hex">${pc.hex.toUpperCase()}</span>
-          </button>
-        `).join('');
-      }
-      html += `<button type="button" class="color-suggestion-chip is-custom" onclick="selectCustomFromSuggestion(${ci})"><span class="chip-swatch"><i class="fa-solid fa-pen"></i></span><span>لون مخصص...</span></button>`;
-      sugg.innerHTML = html;
-      sugg.classList.add('open');
-    }
-    function selectColorFromSuggestion(ci, name) {
-      const p = getPredefinedColor(name);
-      if (!p || !colorRows[ci]) return;
-      colorRows[ci].name = p.name;
-      colorRows[ci].hex = p.hex;
-      renderColorsRows();
-    }
-    function selectCustomFromSuggestion(ci) {
-      if (!colorRows[ci]) return;
-      colorRows[ci].name = '';
-      renderColorsRows();
-      setTimeout(() => {
-        const card = document.querySelector(`.color-card[data-color-index="${ci}"]`);
-        const input = card?.querySelector('.custom-color-name');
-        if (input) input.focus();
-      }, 60);
-    }
-    function handleColorSearchKeydown(event, ci) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        const sugg = document.getElementById(`colorSuggestions-${ci}`);
-        if (!sugg) return;
-        const firstChip = sugg.querySelector('.color-suggestion-chip');
-        if (firstChip) firstChip.click();
-      } else if (event.key === 'Escape') {
-        const sugg = document.getElementById(`colorSuggestions-${ci}`);
-        if (sugg) { sugg.classList.remove('open'); sugg.innerHTML = ''; }
-      }
-    }
-
     function renderColorsRows() {
-      const el = document.getElementById('colorsList');
-      if (!colorRows.length) { el.innerHTML = ''; return; }
-      el.innerHTML = colorRows.map((c, ci) => {
-        if (!Array.isArray(c.images) || !c.images.length) c.images = [''];
-        const countText = c.images.length === 1 ? 'عنصر واحد' : c.images.length === 2 ? 'عنصران' : `${c.images.length} عناصر`;
-        const needsCustomInput = !isPredefinedColor(c.name);
-        const currentHex = c.hex || '#cccccc';
-        return `<div class="color-card" data-color-index="${ci}">
-          <div class="color-card-header">
-            <div class="color-name-wrap">
-              <div class="color-search-wrap">
-                <i class="fa-solid fa-magnifying-glass color-search-icon"></i>
-                <input type="text" class="color-search" placeholder="ابحث عن لون (يتسامح مع الأخطاء)..." autocomplete="off" oninput="filterColorOptions(${ci}, this.value)" onkeydown="handleColorSearchKeydown(event, ${ci})">
-                <div class="color-suggestions" id="colorSuggestions-${ci}" onmousedown="event.preventDefault()"></div>
-              </div>
-              <select class="color-select" onchange="onColorSelectChange(${ci}, this.value)">
-                <option value="" ${!c.name?'selected':''} disabled>-- اختر اللون --</option>
-                ${PREDEFINED_COLORS.map(pc => `<option value="${escapeAttr(pc.name)}" ${c.name===pc.name?'selected':''}>${escapeHtml(pc.name)}</option>`).join('')}
-                <option value="__custom__" ${needsCustomInput?'selected':''}>✎ لون مخصص...</option>
-              </select>
-              ${needsCustomInput ? `<input type="text" class="custom-color-name" value="${escapeAttr(c.name)}" placeholder="اكتب اسم اللون المخصص" oninput="onCustomNameInput(${ci}, this.value)">` : ''}
+      document.getElementById('addColorText').textContent = colorRows.length ? 'إضافة لون آخر' : 'اختر لون المنتج';
+      document.getElementById('colorsList').innerHTML = colorRows.length
+        ? colorRows.map((c, ci) => `<div class="color-card">
+            <div class="cc-head">
+              ${colorButtonHtml(c, `changeColor(${ci})`)}
+              <button type="button" class="cc-del" onclick="removeColorRow(${ci})" title="حذف اللون" aria-label="حذف اللون"><i class="fa-solid fa-trash"></i></button>
             </div>
-            <div class="color-hex-wrap">
-              <input type="color" value="${currentHex}" oninput="onColorHexChange(${ci}, this.value)" title="تعديل كود اللون">
-              <span class="hex-label">${currentHex.toUpperCase()}</span>
-            </div>
-            <button class="remove-btn" onclick="removeColorRow(${ci})" title="حذف اللون"><i class="fa-solid fa-trash"></i></button>
-          </div>
-          <div class="color-images-header">
-            <span class="header-label"><i class="fa-solid fa-images"></i> صور وفيديوهات هذا اللون</span>
-            <span class="image-count-badge">${countText}</span>
-          </div>
-          <div class="color-images-grid">
-            ${c.images.map((img, ii) => {
-              const isVid = isVideoUrl(img);
-              let prev = '<span class="placeholder">لا يوجد</span>';
-              if (img) {
-                if (isVid) prev = `<video src="${escapeAttr(img)}" muted></video><span class="video-badge"><i class="fa-solid fa-video"></i></span>`;
-                else prev = `<img src="${escapeAttr(img)}" onerror="this.style.display='none';this.parentElement.innerHTML='<span class=\\'placeholder\\'>فشل التحميل</span>'">`;
-              }
-              return `<div class="color-image-item">
-                <span class="image-index-badge">${ii + 1}</span>
-                <div class="color-image-preview" style="position:relative;" data-media-url="${escapeAttr(img)}">${prev}</div>
-                <div class="color-image-actions">
-                  <input type="url" value="${escapeAttr(img)}" placeholder="URL أو ارفع" oninput="updateColorImageValue(${ci}, ${ii}, this.value)">
-                  <button class="mini-btn mini-btn-upload" title="رفع" onclick="triggerImageUpload((d) => { colorRows[${ci}].images[${ii}] = d; renderColorsRows(); })"><i class="fa-solid fa-upload"></i></button>
-                  ${ii > 0 ? `<button class="mini-btn mini-btn-main" title="تعيين كرئيسية" onclick="makeImageMain(${ci}, ${ii})"><i class="fa-solid fa-star"></i></button>` : `<button class="mini-btn mini-btn-main is-main" disabled><i class="fa-solid fa-star"></i></button>`}
-                  <button class="mini-btn mini-btn-remove" title="حذف" onclick="removeColorImageRow(${ci}, ${ii})"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-              </div>`;
-            }).join('')}
-            <button type="button" class="add-image-card" onclick="addColorImageRow(${ci})">
-              <i class="fa-solid fa-plus-circle"></i>
-              <span>إضافة صورة / فيديو</span>
-              <small>أمام، خلف، جانبي...</small>
-            </button>
-          </div>
-        </div>`;
-      }).join('');
+            ${mediaGridHtml('color', ci)}
+          </div>`).join('')
+        : '<div class="colors-empty">1. اختر لون المنتج &nbsp;←&nbsp; 2. أضف صوره من الأمام والخلف والجانب<br>ثم كرّر ذلك لكل لون آخر</div>';
     }
-    function updateColorImageValue(ci, ii, url) {
-      if (!colorRows[ci] || !colorRows[ci].images) return;
-      colorRows[ci].images[ii] = url;
-      const card = document.querySelector(`.color-card[data-color-index="${ci}"]`);
-      if (!card) return;
-      const item = card.querySelectorAll('.color-image-item')[ii];
-      if (!item) return;
-      const preview = item.querySelector('.color-image-preview');
-      if (!preview) return;
-      preview.setAttribute('data-media-url', url || '');
-      if (url && url.trim()) {
-        if (isVideoUrl(url)) preview.innerHTML = `<video src="${escapeAttr(url)}" muted></video><span class="video-badge"><i class="fa-solid fa-video"></i></span>`;
-        else preview.innerHTML = `<img src="${escapeAttr(url)}" onerror="this.parentElement.innerHTML='<span class=\\'placeholder\\'>فشل التحميل</span>'">`;
-      } else preview.innerHTML = '<span class="placeholder">لا يوجد</span>';
-    }
+    function usedColorNames(exceptIndex) { return colorRows.filter((_, i) => i !== exceptIndex).map(c => c.name).filter(Boolean); }
     function addColorRow() {
-      const used = new Set(colorRows.map(c => c.name).filter(Boolean));
-      const avail = PREDEFINED_COLORS.find(pc => !used.has(pc.name)) || PREDEFINED_COLORS[0];
-      colorRows.push({ name: avail.name, hex: avail.hex, images: [''] });
-      renderColorsRows();
-      showToast(`تمت إضافة: ${avail.name}`, 'info');
+      openColorPicker(null, usedColorNames(-1), (color) => {
+        colorRows.push({ ...color, media: [] });
+        renderColorsRows();
+        document.querySelector('#colorsList .color-card:last-child')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+    function changeColor(ci) {
+      const row = colorRows[ci];
+      openColorPicker(row, usedColorNames(ci), (color) => { Object.assign(row, color); renderColorsRows(); });
     }
     function removeColorRow(i) {
-      if (colorRows.length <= 1) { showToast('يجب أن يحتوي المنتج على لون واحد على الأقل', 'error'); return; }
-      if (!confirm('حذف هذا اللون وكل صوره؟')) return;
+      if (colorRows[i].media.length && !confirm(`حذف اللون "${colorRows[i].name}" وكل صوره؟`)) return;
       colorRows.splice(i, 1); renderColorsRows();
     }
-    function addColorImageRow(ci) {
-      if (!Array.isArray(colorRows[ci].images)) colorRows[ci].images = [];
-      colorRows[ci].images.push('');
-      renderColorsRows();
+
+    // ============================================================
+    // STOCK + HIDE SWITCH (داخل نافذة المنتج)
+    // ============================================================
+    let modalInitial = { stock: null, hidden: false };
+    function initStockFields(stock, hidden) {
+      modalInitial = { stock, hidden };
+      document.getElementById('pStock').value = stock === null ? '' : stock;
+      const sw = document.getElementById('pHidden');
+      sw.checked = hidden;
+      sw.disabled = stock === 0;
+      updateHiddenText();
     }
-    function removeColorImageRow(ci, ii) {
-      if (!Array.isArray(colorRows[ci].images)) return;
-      if (colorRows[ci].images.length <= 1) { showToast('كل لون يجب أن يحتوي على عنصر واحد على الأقل', 'error'); return; }
-      colorRows[ci].images.splice(ii, 1);
-      renderColorsRows();
+    // عند 0 يتحول السويتش وحده إلى ON، وعند إدخال كمية جديدة يعود إلى OFF
+    function onStockInput() {
+      const input = document.getElementById('pStock'), sw = document.getElementById('pHidden');
+      const isZero = input.value !== '' && Number(input.value) <= 0;
+      if (isZero) { sw.checked = true; sw.disabled = true; }
+      else if (sw.disabled) { sw.disabled = false; sw.checked = false; }
+      updateHiddenText();
     }
-    function makeImageMain(ci, ii) {
-      if (!colorRows[ci] || !colorRows[ci].images) return;
-      if (ii === 0 || ii >= colorRows[ci].images.length) return;
-      const arr = colorRows[ci].images;
-      const [img] = arr.splice(ii, 1);
-      arr.unshift(img);
-      renderColorsRows();
+    function updateHiddenText() {
+      const sw = document.getElementById('pHidden'), txt = document.getElementById('pHiddenText');
+      txt.textContent = sw.disabled ? 'مخفي تلقائياً لأن المخزون 0' : sw.checked ? 'مخفي — لا يراه الزبائن' : 'ظاهر في الموقع';
+      txt.className = sw.checked ? 'is-hidden-txt' : 'is-visible-txt';
     }
 
     // ============================================================
@@ -2619,8 +2731,9 @@
         detailRows = [...(p.details || [])];
         colorRows = (p.colors || []).map(c => ({
           name: c.name || '', hex: c.hex || '#cccccc',
-          images: (c.images && c.images.length) ? [...c.images] : (c.image ? [c.image] : [''])
+          media: toMedia((c.images && c.images.length) ? c.images : [c.image], c.imagePoses)
         }));
+        initStockFields(p.stockQuantity ?? null, !!p.hidden);
         if (p.isSet) {
           document.getElementById('pIsSet').checked = true;
           const getAgesFromColors = (comboName) => {
@@ -2635,7 +2748,7 @@
               if (availAges === null) availAges = [...(p.ages || [])];
               return {
                 name: c.name || '',
-                images: (c.images && c.images.length) ? [...c.images] : [''],
+                media: toMedia(c.images, c.imagePoses),
                 availableAges: availAges,
                 parts: (c.parts || []).map(pt => ({ label: pt.label || 'قطعة', name: pt.name || '', hex: pt.hex || '#cccccc' }))
               };
@@ -2654,7 +2767,7 @@
               });
             });
             comboRows = Object.values(grouped).map(g => ({
-              name: g.name, images: g.images.length ? g.images : [''],
+              name: g.name, media: toMedia(g.images),
               parts: g.parts, availableAges: g.availableAges !== null ? g.availableAges : [...(p.ages || [])]
             }));
           } else { comboRows = []; }
@@ -2676,7 +2789,8 @@
         document.getElementById('pDescription').value = '';
         ageRows = ['سنتان', '3 سنوات'];
         detailRows = [''];
-        colorRows = [{ name: 'أحمر', hex: '#e74c3c', images: [''] }];
+        colorRows = [];
+        initStockFields(null, false);
       }
       renderAgesRows(); renderDetailsRows(); renderColorsRows();
     }
@@ -2702,6 +2816,10 @@
 
       if (!name) return showToast('اسم المنتج مطلوب', 'error');
       if (price <= 0) return showToast('السعر يجب أن يكون أكبر من 0', 'error');
+      const stockInput = document.getElementById('pStock');
+      if (stockInput.validity.badInput || (stockInput.value !== '' && !/^\d+$/.test(stockInput.value))) return showToast('عدد القطع في المخزون يجب أن يكون رقماً صحيحاً', 'error');
+      const stock = stockInput.value === '' ? null : Number(stockInput.value);
+      const hidden = document.getElementById('pHidden').checked;
       if (!ageRows.filter(a => a.trim()).length) return showToast('أضف عمراً واحداً على الأقل', 'error');
 
       const isSet = document.getElementById('pIsSet').checked;
@@ -2711,7 +2829,7 @@
         if (!comboRows.length) return showToast('أضف طقماً واحداً على الأقل', 'error');
         for (let ci = 0; ci < comboRows.length; ci++) {
           const combo = comboRows[ci];
-          if (!(combo.images || []).some(img => img && img.trim())) return showToast(`الطقم "${combo.name || ci+1}": يحتاج صورة واحدة على الأقل`, 'error');
+          if (!combo.media.length) return showToast(`الطقم "${combo.name || ci+1}": يحتاج صورة واحدة على الأقل`, 'error');
           if (!combo.parts || !combo.parts.length) return showToast(`الطقم "${combo.name || ci+1}": يجب أن يحتوي على قطعة واحدة على الأقل`, 'error');
           for (let pi = 0; pi < combo.parts.length; pi++) {
             const part = combo.parts[pi];
@@ -2720,53 +2838,51 @@
           if (!(combo.availableAges || []).filter(a => cleanAges.includes(a)).length) return showToast(`الطقم "${combo.name || ci+1}": يجب اختيار عمر واحد على الأقل`, 'error');
         }
       } else {
+        if (!colorRows.length) return showToast('اختر لوناً واحداً على الأقل للمنتج', 'error');
         for (let i = 0; i < colorRows.length; i++) {
           const c = colorRows[i];
           if (!c.name?.trim()) return showToast(`اللون رقم ${i+1}: الاسم مطلوب`, 'error');
-          if (!(c.images || []).filter(img => img && img.trim()).length) return showToast(`اللون "${c.name}": يحتاج صورة واحدة على الأقل`, 'error');
+          if (!c.media.length) return showToast(`اللون "${c.name}": يحتاج صورة واحدة على الأقل`, 'error');
         }
       }
 
-      let colorsForSave = [];
-      if (isSet) {
-        comboRows.forEach(combo => {
-          const comboImgs = (combo.images || []).filter(img => img && img.trim());
-          const comboAges = (combo.availableAges || []).filter(a => cleanAges.includes(a));
-          (combo.parts || []).forEach(part => {
-            colorsForSave.push({
-              name: part.name, hex: part.hex, comboName: combo.name, partLabel: part.label,
-              images: comboImgs.slice(), comboAvailableAges: [...comboAges]
-            });
-          });
-        });
-      } else {
-        colorsForSave = colorRows.map(c => ({ name: c.name.trim(), hex: c.hex, images: (c.images || []).filter(img => img && img.trim()) }));
-      }
-
-      const _editingProduct = idVal ? data.products.find(x => x.id === parseInt(idVal)) : null;
-      const _currentHidden = _editingProduct ? !!_editingProduct.hidden : false;
-
-      const productPayload = {
-        name, category, categoryLabel, gender, price, oldPrice, hidden: _currentHidden,
-        badge: badge || null, badgeColor, badgeColorName,
-        badgeType: (badgeColor === '#ff6b81' ? 'sale' : 'new'),
-        description, isSet,
-        details: detailRows.filter(d => d.trim()),
-        ages: cleanAges,
-        colors: colorsForSave,
-        combos: isSet ? comboRows.map(c => ({
-          name: (c.name || '').trim(),
-          images: (c.images || []).filter(img => img && img.trim()),
-          parts: (c.parts || []).map(pt => ({ label: pt.label || 'قطعة', name: (pt.name || '').trim(), hex: pt.hex || '#cccccc' })),
-          availableAges: (c.availableAges || []).filter(a => cleanAges.includes(a))
-        })) : []
+      const buildPayload = () => {
+        const mediaFields = (row) => {
+          const media = orderedMedia(row.media);
+          return { images: media.map(m => m.url), imagePoses: media.map(m => m.pose) };
+        };
+        const colors = isSet
+          ? comboRows.flatMap(combo => combo.parts.map(part => ({
+              name: part.name, hex: part.hex, comboName: combo.name, partLabel: part.label, ...mediaFields(combo),
+              comboAvailableAges: (combo.availableAges || []).filter(a => cleanAges.includes(a))
+            })))
+          : colorRows.map(c => ({ name: c.name.trim(), hex: c.hex, ...mediaFields(c) }));
+        const payload = {
+          name, category, categoryLabel, gender, price, oldPrice,
+          badge: badge || null, badgeColor, badgeColorName,
+          badgeType: (badgeColor === '#ff6b81' ? 'sale' : 'new'),
+          description, isSet,
+          details: detailRows.filter(d => d.trim()),
+          ages: cleanAges,
+          colors
+        };
+        // نرسل العدد فقط إذا غيّره الأدمن، حتى لا نمسح ما خُصم بطلبات وصلت أثناء التعديل
+        const stockChanged = !idVal || stock !== modalInitial.stock;
+        if (stockChanged) payload.stockQuantity = stock;
+        // عند 0 يتكفل السيرفر بالإخفاء التلقائي
+        if (stock !== 0 && (stockChanged || hidden !== modalInitial.hidden)) payload.hidden = hidden;
+        return payload;
       };
       const btn = document.getElementById('saveProductBtn');
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جارٍ الحفظ ورفع الصور...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جارٍ الحفظ...';
       showLoading(true);
       try {
-        if (idVal) { productPayload.id = parseInt(idVal); await apiJSON(`/api/products/${idVal}`, { method: 'PUT', body: JSON.stringify(productPayload) }); }
+        await uploadPendingMedia(isSet ? comboRows : colorRows, (i, total) => {
+          btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> رفع الملف ${i} من ${total}...`;
+        });
+        const productPayload = buildPayload();
+        if (idVal) { await apiJSON(`/api/products/${idVal}`, { method: 'PUT', body: JSON.stringify(productPayload) }); }
         else { await apiJSON('/api/products', { method: 'POST', body: JSON.stringify(productPayload) }); }
         await refreshProductsAndDashboard();
         closeProductModal();
@@ -2797,35 +2913,53 @@
     // ============================================================
     let uploadCallback = null;
     const imageUploader = document.getElementById('imageUploader');
-    function triggerImageUpload(cb) { uploadCallback = cb; imageUploader.value = ''; imageUploader.click(); }
-    imageUploader.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file || !uploadCallback) return;
-      const isImage = file.type.startsWith('image/');
-      const isVideo = file.type.startsWith('video/');
-      if (!isImage && !isVideo) { showToast('يرجى اختيار صورة أو فيديو صالح', 'error'); return; }
-      const maxSize = isVideo ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
-      if (file.size > maxSize) { showToast(isVideo ? 'الفيديو كبير (الحد 10 ميجا)' : 'الصورة كبيرة (الحد 5 ميجا)', 'error'); return; }
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        if (isVideo) { uploadCallback(ev.target.result); showToast('تمت إضافة الفيديو (سيُرفع عند الحفظ)'); return; }
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let { width, height } = img;
-          const maxDim = 1000;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) { height = (height / width) * maxDim; width = maxDim; }
-            else { width = (width / height) * maxDim; height = maxDim; }
-          }
-          canvas.width = width; canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-          uploadCallback(canvas.toDataURL('image/jpeg', 0.88));
-          showToast('تمت إضافة الصورة (ستُرفع عند الحفظ)');
+    function triggerImageUpload(cb, multiple = false) {
+      uploadCallback = cb;
+      imageUploader.multiple = multiple;
+      imageUploader.value = '';
+      imageUploader.click();
+    }
+    // يعيد data URI (الصور تُصغّر إلى 1000px)
+    function readMediaFile(file) {
+      return new Promise((resolve, reject) => {
+        const isImage = file.type.startsWith('image/');
+        const isVideo = file.type.startsWith('video/');
+        if (!isImage && !isVideo) return reject(new Error('يرجى اختيار صورة أو فيديو صالح'));
+        if (file.size > (isVideo ? 10 : 5) * 1024 * 1024) return reject(new Error(isVideo ? 'الفيديو كبير (الحد 10 ميجا)' : 'الصورة كبيرة (الحد 5 ميجا)'));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('تعذّرت قراءة الملف'));
+        reader.onload = (ev) => {
+          if (isVideo) return resolve(ev.target.result);
+          const img = new Image();
+          img.onerror = () => reject(new Error('صيغة الصورة غير مدعومة — استعمل JPG أو PNG'));
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let { width, height } = img;
+            const maxDim = 1000;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) { height = (height / width) * maxDim; width = maxDim; }
+              else { width = (width / height) * maxDim; height = maxDim; }
+            }
+            canvas.width = width; canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.88));
+          };
+          img.src = ev.target.result;
         };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
+        reader.readAsDataURL(file);
+      });
+    }
+    imageUploader.addEventListener('change', async (e) => {
+      const cb = uploadCallback;
+      const files = [...e.target.files];
+      if (!files.length || !cb) return;
+      let added = 0, error = '';
+      for (const file of files) {
+        try { cb(await readMediaFile(file)); added++; }
+        catch (err) { error = files.length > 1 ? `${file.name}: ${err.message}` : err.message; }
+      }
+      if (error) showToast(error, 'error');
+      else showToast(added === 1 ? 'تمت الإضافة — اضغط حفظ لتأكيدها' : `تمت إضافة ${added} ملفات — اضغط حفظ لتأكيدها`);
     });
 
     // ============================================================
@@ -3411,8 +3545,8 @@
     function addCombo() {
       comboRows.push({
         name: `طقم ${comboRows.length + 1}`,
-        images: [''],
-        parts: [{ label: 'قميص', name: 'أحمر', hex: '#e74c3c' }],
+        media: [],
+        parts: [{ label: 'قميص', name: '', hex: '#cccccc' }],
         availableAges: ageRows.filter(a => a && a.trim())
       });
       renderCombosRows();
@@ -3424,7 +3558,7 @@
     }
     function addPartToCombo(ci) {
       if (!comboRows[ci]) return;
-      comboRows[ci].parts.push({ label: 'سروال', name: 'أسود', hex: '#000000' });
+      comboRows[ci].parts.push({ label: 'سروال', name: '', hex: '#cccccc' });
       renderCombosRows();
     }
     function removePartFromCombo(ci, pi) {
@@ -3434,47 +3568,9 @@
     }
     function updateComboName(ci, val) { comboRows[ci].name = val; }
     function updatePartLabel(ci, pi, val) { comboRows[ci].parts[pi].label = val; }
-    function updatePartColorName(ci, pi, val) {
-      comboRows[ci].parts[pi].name = val;
-      filterPartColorOptions(ci, pi, val);
-    }
-    function updatePartHex(ci, pi, val) {
-      comboRows[ci].parts[pi].hex = val;
-      const card = document.querySelectorAll('.combo-card')[ci];
-      const part = card?.querySelectorAll('.part-card')[pi];
-      const lbl = part?.querySelector('.hex-label');
-      if (lbl) lbl.textContent = val.toUpperCase();
-    }
-    function addComboImage(ci) {
-      if (!comboRows[ci].images) comboRows[ci].images = [];
-      comboRows[ci].images.push('');
-      renderCombosRows();
-    }
-    function updateComboImage(ci, ii, val) {
-      comboRows[ci].images[ii] = val;
-      const card = document.querySelectorAll('.combo-card')[ci];
-      if (!card) return;
-      const item = card.querySelectorAll('.color-image-item')[ii];
-      if (!item) return;
-      const preview = item.querySelector('.color-image-preview');
-      if (!preview) return;
-      preview.setAttribute('data-media-url', val || '');
-      if (val && val.trim()) {
-        if (isVideoUrl(val)) preview.innerHTML = `<video src="${escapeAttr(val)}" muted></video><span class="video-badge"><i class="fa-solid fa-video"></i></span>`;
-        else preview.innerHTML = `<img src="${escapeAttr(val)}" onerror="this.parentElement.innerHTML='<span class=\\'placeholder\\'>فشل التحميل</span>'">`;
-      } else preview.innerHTML = '<span class="placeholder">لا يوجد</span>';
-    }
-    function removeComboImage(ci, ii) {
-      if (comboRows[ci].images.length <= 1) { showToast('الطقم يحتاج صورة واحدة على الأقل', 'error'); return; }
-      comboRows[ci].images.splice(ii, 1);
-      renderCombosRows();
-    }
-    function makeComboImageMain(ci, ii) {
-      if (ii === 0) return;
-      const arr = comboRows[ci].images;
-      const [img] = arr.splice(ii, 1);
-      arr.unshift(img);
-      renderCombosRows();
+    function changePartColor(ci, pi) {
+      const part = comboRows[ci].parts[pi];
+      openColorPicker(part, [], (color) => { Object.assign(part, color); renderCombosRows(); });
     }
     function toggleComboAge(ci, age, isChecked, labelEl) {
       if (!comboRows[ci]) return;
@@ -3507,7 +3603,7 @@
           <b style="color:var(--secondary);"><i class="fa-solid fa-lightbulb"></i> كيف أضيف طقماً؟</b><br>
           <b>1.</b> اكتب اسم الطقم<br>
           <b>2.</b> أضف <b style="color:var(--primary);">صورة للطقم كاملاً</b><br>
-          <b>3.</b> لكل قطعة: <b style="color:var(--primary);">اكتب اسمها ثم ابحث عن لونها</b>
+          <b>3.</b> لكل قطعة: <b style="color:var(--primary);">اكتب اسمها ثم اضغط لاختيار لونها</b>
         </div>
         ${comboRows.map((combo, ci) => `
         <div class="combo-card">
@@ -3518,32 +3614,8 @@
 
           <div class="color-images-header">
             <span class="header-label"><i class="fa-solid fa-images"></i> صور الطقم كاملاً</span>
-            <span class="image-count-badge">${(combo.images || []).filter(i => i && i.trim()).length} صورة</span>
           </div>
-          <div class="color-images-grid">
-            ${(combo.images || ['']).map((img, ii) => {
-              let prev = '<span class="placeholder">لا يوجد</span>';
-              if (img && img.trim()) {
-                if (isVideoUrl(img)) prev = `<video src="${escapeAttr(img)}" muted></video><span class="video-badge"><i class="fa-solid fa-video"></i></span>`;
-                else prev = `<img src="${escapeAttr(img)}" onerror="this.parentElement.innerHTML='<span class=\\'placeholder\\'>فشل التحميل</span>'">`;
-              }
-              return `<div class="color-image-item">
-                <span class="image-index-badge">${ii + 1}</span>
-                <div class="color-image-preview" style="height:110px;" data-media-url="${escapeAttr(img)}">${prev}</div>
-                <div class="color-image-actions">
-                  <input type="url" value="${escapeAttr(img)}" placeholder="URL أو ارفع" oninput="updateComboImage(${ci}, ${ii}, this.value)">
-                  <button class="mini-btn mini-btn-upload" title="رفع" onclick="triggerImageUpload((d) => { comboRows[${ci}].images[${ii}] = d; renderCombosRows(); })"><i class="fa-solid fa-upload"></i></button>
-                  ${ii > 0 ? `<button class="mini-btn mini-btn-main" title="تعيين كرئيسية" onclick="makeComboImageMain(${ci}, ${ii})"><i class="fa-solid fa-star"></i></button>` : `<button class="mini-btn mini-btn-main is-main" disabled><i class="fa-solid fa-star"></i></button>`}
-                  <button class="mini-btn mini-btn-remove" title="حذف" onclick="removeComboImage(${ci}, ${ii})"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-              </div>`;
-            }).join('')}
-            <button type="button" class="add-image-card" onclick="addComboImage(${ci})" style="min-height:160px;">
-              <i class="fa-solid fa-plus-circle"></i>
-              <span>إضافة صورة للطقم</span>
-              <small>صورة الطقم كاملاً</small>
-            </button>
-          </div>
+          ${mediaGridHtml('combo', ci)}
 
           <div style="margin-top:16px;padding:12px;background:rgba(108,92,231,.05);border-radius:10px;border-right:3px solid var(--secondary);">
             <div style="font-size:.82rem;font-weight:800;color:var(--secondary);margin-bottom:10px;"><i class="fa-solid fa-shirt"></i> قطع الطقم وألوانها</div>
@@ -3554,27 +3626,7 @@
                   <input type="text" class="part-label-input" list="partLabelsList" value="${escapeAttr(part.label)}" placeholder="اسم القطعة" oninput="updatePartLabel(${ci}, ${pi}, this.value)">
                   <button class="icon-btn icon-btn-del" onclick="removePartFromCombo(${ci}, ${pi})" title="حذف القطعة"><i class="fa-solid fa-xmark"></i></button>
                 </div>
-                <div class="part-color-search-block">
-                  <label class="part-color-label"><i class="fa-solid fa-palette"></i> لون القطعة</label>
-                  <div class="color-search-wrap">
-                    <i class="fa-solid fa-magnifying-glass color-search-icon"></i>
-                    <input type="text" class="color-search" placeholder="ابحث باسم اللون..." autocomplete="off"
-                           value="${escapeAttr(part.name)}"
-                           oninput="updatePartColorName(${ci}, ${pi}, this.value)"
-                           onkeydown="handlePartColorSearchKeydown(event, ${ci}, ${pi})">
-                    <div class="color-suggestions" id="partColorSugg-${ci}-${pi}" onmousedown="event.preventDefault()"></div>
-                  </div>
-                  <select class="color-select" onchange="onPartColorSelectChange(${ci}, ${pi}, this.value)" style="margin-top:6px;">
-                    <option value="" ${!part.name?'selected':''} disabled>-- أو اختر من القائمة --</option>
-                    ${PREDEFINED_COLORS.map(pc => `<option value="${escapeAttr(pc.name)}" ${part.name===pc.name?'selected':''}>${escapeHtml(pc.name)}</option>`).join('')}
-                    ${part.name && !isPredefinedColor(part.name) ? `<option value="${escapeAttr(part.name)}" selected>${escapeHtml(part.name)} (مخصص)</option>` : ''}
-                  </select>
-                </div>
-                <div class="part-color-row">
-                  <input type="color" value="${part.hex}" oninput="updatePartHex(${ci}, ${pi}, this.value)" title="تعديل كود اللون">
-                  <span class="hex-label">${part.hex.toUpperCase()}</span>
-                  <span style="font-size:.78rem; color:var(--text-gray); font-weight:600;">اللون المختار</span>
-                </div>
+                ${colorButtonHtml(part, `changePartColor(${ci}, ${pi})`)}
               </div>
             `).join('')}
             <button type="button" class="add-part-btn" onclick="addPartToCombo(${ci})"><i class="fa-solid fa-plus"></i> إضافة قطعة أخرى لهذا الطقم</button>
@@ -3602,73 +3654,6 @@
           </div>
         </div>
       `).join('')}`;
-    }
-
-    function onPartColorSelectChange(ci, pi, name) {
-      if (!comboRows[ci]?.parts?.[pi] || !name) return;
-      const p = getPredefinedColor(name);
-      if (p) {
-        comboRows[ci].parts[pi].name = p.name;
-        comboRows[ci].parts[pi].hex = p.hex;
-      } else {
-        comboRows[ci].parts[pi].name = name;
-      }
-      renderCombosRows();
-    }
-    function filterPartColorOptions(ci, pi, query) {
-      const sugg = document.getElementById(`partColorSugg-${ci}-${pi}`);
-      if (!sugg) return;
-      const q = (query || '').trim();
-      if (!q) { sugg.classList.remove('open'); sugg.innerHTML = ''; return; }
-      const scored = PREDEFINED_COLORS.map(pc => ({ pc, score: scoreColorMatch(q, pc.name) })).filter(x => x.score >= 0).sort((a, b) => b.score - a.score).slice(0, 40);
-      let html = '';
-      if (scored.length === 0) {
-        html += '<div class="color-no-match"><i class="fa-solid fa-magnifying-glass"></i> لا توجد ألوان مطابقة</div>';
-      } else {
-        html += scored.map(({pc}) => `
-          <button type="button" class="color-suggestion-chip" onclick="selectPartColorFromSuggestion(${ci}, ${pi}, '${escapeAttr(pc.name)}')">
-            <span class="chip-swatch" style="background:${pc.hex};"></span>
-            <span>${escapeHtml(pc.name)}</span>
-            <span class="chip-hex">${pc.hex.toUpperCase()}</span>
-          </button>
-        `).join('');
-      }
-      html += `<button type="button" class="color-suggestion-chip is-custom" onclick="selectCustomPartColor(${ci}, ${pi})"><span class="chip-swatch"><i class="fa-solid fa-pen"></i></span><span>لون مخصص...</span></button>`;
-      sugg.innerHTML = html;
-      sugg.classList.add('open');
-    }
-    function selectPartColorFromSuggestion(ci, pi, name) {
-      if (!comboRows[ci]?.parts?.[pi]) return;
-      const p = getPredefinedColor(name);
-      if (!p) return;
-      comboRows[ci].parts[pi].name = p.name;
-      comboRows[ci].parts[pi].hex = p.hex;
-      renderCombosRows();
-    }
-    function selectCustomPartColor(ci, pi) {
-      if (!comboRows[ci]?.parts?.[pi]) return;
-      comboRows[ci].parts[pi].name = '';
-      renderCombosRows();
-      setTimeout(() => {
-        const card = document.querySelectorAll('.combo-card')[ci];
-        if (!card) return;
-        const partCard = card.querySelectorAll('.part-card')[pi];
-        if (!partCard) return;
-        const input = partCard.querySelector('.color-search');
-        if (input) input.focus();
-      }, 60);
-    }
-    function handlePartColorSearchKeydown(event, ci, pi) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        const sugg = document.getElementById(`partColorSugg-${ci}-${pi}`);
-        if (!sugg) return;
-        const firstChip = sugg.querySelector('.color-suggestion-chip');
-        if (firstChip) firstChip.click();
-      } else if (event.key === 'Escape') {
-        const sugg = document.getElementById(`partColorSugg-${ci}-${pi}`);
-        if (sugg) { sugg.classList.remove('open'); sugg.innerHTML = ''; }
-      }
     }
 
     // ============================================================
@@ -3850,6 +3835,8 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        if (document.getElementById('imageViewer').classList.contains('show')) { closeImageViewer(); return; }
+        if (document.getElementById('colorPickerModal').classList.contains('show')) { closeColorPicker(); return; }
         const openSuggestions = document.querySelectorAll('.color-suggestions.open');
         if (openSuggestions.length) { openSuggestions.forEach(el => el.classList.remove('open')); return; }
         document.getElementById('productModal').classList.remove('show');
