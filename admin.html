@@ -404,6 +404,10 @@
     .cc-title{font-size:.88rem;font-weight:800;color:var(--text);margin-bottom:10px}
     .cc-title small{font-weight:600;color:var(--text-gray)}
     .cc-single-color,.color-ages{margin-top:16px}
+    .parcel-badge{display:flex;min-width:100px;align-items:center;gap:5px;margin-top:6px;font-size:.7rem;font-weight:700;line-height:1.5;color:#0984e3}
+    .parcel-badge.warn{color:#b9770e}
+    .parcel-badge.bad,.eco-sync-line.bad{color:var(--danger)}
+    .eco-sync-line{font-size:.82rem;font-weight:700;color:var(--text-gray);margin-bottom:14px}
     .age-chips{display:flex;flex-wrap:wrap;gap:8px}
     .age-chip{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:24px;border:1.5px solid var(--border);background:var(--bg);color:var(--text-gray);font-family:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
     .age-chip i{color:var(--danger)}
@@ -571,12 +575,12 @@
             <div class="stat-card"><div class="stat-icon purple"><i class="fa-solid fa-shopping-bag"></i></div><div class="stat-info"><h3 id="statOrders">0</h3><p>إجمالي الطلبات</p></div></div>
             <div class="stat-card"><div class="stat-icon green"><i class="fa-solid fa-coins"></i></div><div class="stat-info">
               <h3 id="statRevenue">0</h3>
-              <p>صافي الإيرادات (د.ج)</p>
+              <p>صافي الأرباح (د.ج)</p>
               <div class="revenue-controls">
                 <input type="month" id="revenueMonth" onchange="renderRevenue()">
                 <button type="button" onclick="document.getElementById('revenueMonth').value='';renderRevenue()">كل الفترات</button>
               </div>
-              <div class="stat-hint">✓ صافي بدون توصيل — من الطلبات المُسلَّمة فقط</div>
+              <div class="stat-hint">✓ بدون سعر التوصيل — من الطلبات التي وصلت فقط، حسب تاريخ التسليم</div>
             </div></div>
             <div class="stat-card"><div class="stat-icon orange"><i class="fa-solid fa-clock"></i></div><div class="stat-info"><h3 id="statPending">0</h3><p>قيد الانتظار</p></div></div>
           </div>
@@ -648,11 +652,13 @@
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="btn btn-info admin-only" onclick="ecotrackSelectAllConfirmed()"><i class="fa-solid fa-check-double"></i> تحديد الكل المؤكد</button>
                 <button class="btn btn-success admin-only" onclick="ecotrackPushSelected()"><i class="fa-solid fa-truck"></i> إرسال المحدد إلى Ecotrack</button>
+                <button class="btn btn-outline" id="ecoSyncBtn" onclick="syncEcotrack(true)"><i class="fa-solid fa-rotate"></i> تحديث من Ecotrack</button>
                 <button class="btn btn-danger" onclick="deleteOldDeliveredOrders()"><i class="fa-solid fa-broom"></i> حذف الطلبات القديمة</button>
                 <button class="btn btn-primary" onclick="exportOrdersReport()"><i class="fa-solid fa-file-export"></i> تصدير تقرير شامل</button>
               </div>
             </div>
             <div class="panel-body">
+              <div class="eco-sync-line" id="ecoSyncLine" style="display:none;"></div>
               <div class="orders-filter-bar">
                 <div class="orders-search-input-wrap">
                   <i class="fa-solid fa-magnifying-glass"></i>
@@ -966,6 +972,7 @@
                   <option value="all">جميع الأنواع</option>
                   <option value="ecotrack-push">Ecotrack Push</option>
                   <option value="ecotrack-test">Ecotrack Test</option>
+                  <option value="ecotrack-sync">Ecotrack Sync</option>
                   <option value="create-order">إنشاء طلب</option>
                   <option value="product-save">حفظ منتج</option>
                   <option value="login">تسجيل دخول</option>
@@ -1600,15 +1607,17 @@
         el.value = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2,'0')}`;
       }
     }
-       function renderRevenue() {
+    // الربح يُحسب يوم وصول الطلب، لا يوم تسجيله
+    function soldAt(o) { return o.deliveredAt || o.createdAt; }
+    function renderRevenue() {
       const monthVal = document.getElementById('revenueMonth')?.value || '';
       const delivered = data.orders.filter(o => o.status === 'delivered');
       let filtered = delivered;
       if (monthVal) {
         filtered = delivered.filter(o => {
-          if (!o.createdAt) return false;
+          if (!soldAt(o)) return false;
           try {
-            const d = new Date(o.createdAt);
+            const d = new Date(soldAt(o));
             const m = (d.getMonth()+1).toString().padStart(2,'0');
             return `${d.getFullYear()}-${m}` === monthVal;
           } catch { return false; }
@@ -1688,7 +1697,7 @@
       }
       deliveredOrders.forEach(o => {
         try {
-          const key = localDayKey(o.createdAt);
+          const key = localDayKey(soldAt(o));
           // ✅ صافي المبيعات — بدون احتساب التوصيل
           if (days[key]) days[key].total += (Number(o.subtotal) || 0);
         } catch(e) {}
@@ -1758,7 +1767,7 @@
       let deliveredOrders = data.orders.filter(o => o.status === 'delivered');
       if (cutoff) {
         deliveredOrders = deliveredOrders.filter(o => {
-          try { return new Date(o.createdAt) >= cutoff; } catch { return false; }
+          try { return new Date(soldAt(o)) >= cutoff; } catch { return false; }
         });
       }
       const productMap = new Map();
@@ -1886,7 +1895,7 @@
             <td>${buildOrderItemsCell(o.items || [])}</td>
             <td style="font-weight:800; color:var(--primary-dark); white-space:nowrap;">${(o.total||0).toLocaleString()} د.ج</td>
             <td><span class="ecotrack-delivery-badge ${o.deliveryMethod === 'agency' ? 'agency">📦 وكالة' : 'home">🏠 منزل'}</span></td>
-            <td>${statusBadge(o.status)}</td>
+            <td>${statusBadge(o.status)}${parcelBadge(o)}</td>
             <td style="font-size:0.8rem; white-space:nowrap;">${formatDate(o.createdAt)}</td>
             <td><div class="row-actions">
               <button class="icon-btn icon-btn-view" onclick="viewOrder('${o.orderId}')" title="عرض التفاصيل الكاملة"><i class="fa-solid fa-eye"></i></button>
@@ -1908,7 +1917,7 @@
       try {
         await apiJSON(`/api/orders/${encodeURIComponent(orderId)}/status`, { method: 'PUT', body: JSON.stringify({ status }) });
         const order = data.orders.find(o => o.orderId === orderId);
-        if (order) order.status = status;
+        if (order) { order.status = status; order.deliveredAt = status === 'delivered' ? new Date().toISOString() : null; }
         if (status !== 'confirmed') selectedOrders.delete(orderId);
         renderDashboard();
         renderOrdersView();
@@ -1974,7 +1983,63 @@
       const search = document.getElementById('orderSearchInput').value.trim();
       document.getElementById('ordersResultsCount').innerHTML = `عرض <strong>${list.length}</strong> من إجمالي <strong>${data.orders.length}</strong> طلب${search ? ' — نتائج البحث عن "' + escapeHtml(search) + '"' : ''}`;
       document.getElementById('ordersTableWrap').innerHTML = renderOrdersTable(list, currentUser?.role === 'admin');
+      renderSyncLine();
     }
+
+    // حالة الطرد عند شركة التوصيل
+    const PARCEL_STATUS = {
+      created: ['سُجّل عند شركة التوصيل', ''], pending_pickup: ['ينتظر أن تستلمه شركة التوصيل', ''], picked_up: ['استلمته شركة التوصيل', ''],
+      in_transit: ['في الطريق', ''], at_hub: ['في مركز الفرز', ''], out_for_delivery: ['خرج مع عامل التوصيل', ''],
+      delivery_attempted: ['حاولوا التسليم ولم ينجح — اتصل بالزبون', 'warn'], on_hold: ['معلّق — اتصل بالزبون', 'warn'],
+      return_in_transit: ['في طريق الرجوع إليك', 'bad'], returned: ['رجع إليك — غيّر حالته إلى ملغى', 'bad'],
+      cancelled: ['ملغى عند شركة التوصيل', 'bad'], lost: ['مفقود — اتصل بشركة التوصيل', 'bad']
+    };
+    function isOnTheWay(o) { return !!o.trackingNumber && !['delivered', 'cancelled'].includes(o.status); }
+    function parcelBadge(o) {
+      if (!isOnTheWay(o) || !o.shippingStatus) return '';
+      const [label, tone] = PARCEL_STATUS[o.shippingStatus] || [o.shippingRaw || 'حالة غير معروفة', ''];
+      return `<span class="parcel-badge ${tone}" title="${escapeAttr(o.shippingRaw || '')}"><i class="fa-solid fa-truck"></i> ${escapeHtml(label)}</span>`;
+    }
+    const ecoSync = { running: false, error: '', configured: true };
+    function renderSyncLine() {
+      const el = document.getElementById('ecoSyncLine');
+      const onTheWay = data.orders.filter(o => isOnTheWay(o) && !['returned', 'cancelled', 'lost'].includes(o.shippingStatus));
+      el.style.display = onTheWay.length ? '' : 'none';
+      const last = onTheWay.map(o => o.shippingCheckedAt).filter(Boolean).sort().pop();
+      el.classList.toggle('bad', !!ecoSync.error || !ecoSync.configured);
+      el.innerHTML = `<i class="fa-solid fa-truck"></i> ` + (!ecoSync.configured ? 'أضف Token إيكوتراك من الإعدادات حتى تتحدث الحالات وحدها'
+        : ecoSync.error ? `تعذّر التحديث من Ecotrack: ${escapeHtml(ecoSync.error)}`
+        : `طلبات في الطريق: ${onTheWay.length} — تتحدث حالتها وحدها من Ecotrack${last ? ` (آخر تحديث: ${formatDate(last)})` : ''}`);
+    }
+    // السيرفر يعالج دفعة صغيرة في كل مرة، فنعيد الطلب حتى تنتهي كل الطرود
+    async function syncEcotrack(manual = false) {
+      if (ecoSync.running || !authToken) return;
+      if (!data.orders.some(isOnTheWay)) { if (manual) showToast('لا توجد طلبات مرسلة إلى Ecotrack وهي في الطريق', 'info'); return; }
+      const btn = document.getElementById('ecoSyncBtn'), icon = btn.querySelector('i');
+      ecoSync.running = true; btn.disabled = true; icon.classList.add('fa-spin');
+      const total = { checked: 0, delivered: [], returned: [] };
+      try {
+        for (let round = 0, rounds = 1; round < Math.min(rounds, 15); round++) {
+          const r = await apiJSON('/api/shipping/sync', { method: 'POST', body: JSON.stringify({ force: manual }) });
+          ecoSync.configured = r.configured;
+          ecoSync.error = r.failed && !r.checked ? r.error : '';
+          total.checked += r.checked; total.delivered.push(...r.delivered); total.returned.push(...r.returned);
+          if (r.checked) await refreshOrders();
+          if (!round) rounds = 1 + Math.ceil(r.remaining / 12);
+          if (!r.remaining || ecoSync.error || round + 1 >= rounds) break;
+          await new Promise(done => setTimeout(done, 13000)); // حد الخدمة: 60 طرداً في الدقيقة
+        }
+      } catch (e) { ecoSync.error = e.message || 'خطأ في الاتصال'; }
+      ecoSync.running = false; btn.disabled = false; icon.classList.remove('fa-spin');
+      renderSyncLine();
+      const n = total.delivered.length, profit = total.delivered.reduce((s, o) => s + o.subtotal, 0);
+      if (n) showToast(`${n === 1 ? `وصل الطلب ${total.delivered[0].displayId}` : `وصل ${n} طلبات`} ✓ أُضيف ${profit.toLocaleString()} د.ج إلى صافي الأرباح`);
+      else if (total.returned.length) showToast(`رجع من التوصيل: ${total.returned.map(o => o.displayId).join('، ')}`, 'error');
+      else if (manual && !ecoSync.configured) showToast('أضف Token إيكوتراك من الإعدادات أولاً', 'error');
+      else if (manual && ecoSync.error) showToast(`تعذّر التحديث: ${ecoSync.error}`, 'error');
+      else if (manual) showToast(total.checked ? 'تم التحديث، لا يوجد طلب وصل بعد' : 'الحالات محدّثة قبل قليل', 'info');
+    }
+    setInterval(() => { if (authToken && currentUser && !document.hidden) syncEcotrack(); }, 5 * 60000);
     // الطلبات الجديدة تظهر وحدها دون إعادة تحميل الصفحة
     async function refreshOrders() {
       try {
@@ -2037,6 +2102,8 @@
             <div class="order-info-item"><strong>الحالة:</strong> ${statusBadge(order.status)}</div>
             <div class="order-info-item"><strong>عدد القطع:</strong> ${itemsCount}</div>
             ${order.trackingNumber ? `<div class="order-info-item"><strong>رقم التتبع:</strong> <span dir="ltr">${escapeHtml(order.trackingNumber)}</span></div>` : ''}
+            ${parcelBadge(order) ? `<div class="order-info-item"><strong>عند شركة التوصيل:</strong> ${parcelBadge(order)}</div>` : ''}
+            ${order.deliveredAt ? `<div class="order-info-item"><strong>تاريخ التسليم:</strong> ${formatDate(order.deliveredAt)}</div>` : ''}
           </div></div>
 
           <div class="order-section"><h4><i class="fa-solid fa-user"></i> معلومات العميل</h4><div class="order-info-grid">
@@ -2230,7 +2297,7 @@
           const stockText = !hasStock ? 'بدون عدد محدد' : stock <= 0 ? 'نفد المخزون' : stock <= 5 ? 'كمية قليلة' : 'قطعة';
           return `<tr style="${rowStyle}">
             <td>${thumbHtml}</td>
-            <td style="font-weight:700;min-width:130px;">${escapeHtml(p.name)}</td>
+            <td style="font-weight:700;min-width:100px;">${escapeHtml(p.name)}</td>
             <td><span class="status-badge" style="background:rgba(108,92,231,0.12); color:var(--secondary);">${escapeHtml(p.categoryLabel)}</span></td>
             <td style="font-weight:800; color:var(--primary-dark); white-space:nowrap;">${p.price.toLocaleString()} د.ج</td>
             <td style="font-size:0.82rem; white-space:nowrap;">${p.oldPrice ? p.oldPrice.toLocaleString() + ' د.ج' : '-'}</td>
@@ -3847,7 +3914,7 @@
     // ============================================================
     // ERROR LOGS
     // ============================================================
-    const ERROR_TYPES = { 'ecotrack-push': 'إرسال إلى Ecotrack', 'ecotrack-test': 'اختبار Ecotrack', 'create-order': 'إنشاء طلب', 'product-save': 'حفظ منتج', login: 'تسجيل دخول', general: 'عام' };
+    const ERROR_TYPES = { 'ecotrack-push': 'إرسال إلى Ecotrack', 'ecotrack-sync': 'تتبع Ecotrack', 'ecotrack-test': 'اختبار Ecotrack', 'create-order': 'إنشاء طلب', 'product-save': 'حفظ منتج', login: 'تسجيل دخول', general: 'عام' };
     let errorSearchTimer = null;
     function debouncedSearchErrors() {
       clearTimeout(errorSearchTimer);
@@ -3982,6 +4049,7 @@
         loadSettingsForm();
         applyThemeToAdmin();
         applyLogoToSidebar();
+        syncEcotrack();
         if (currentUser?.role === 'admin') {
           loadUsers().catch(() => {});
           loadTrash().catch(() => {});

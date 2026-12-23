@@ -175,7 +175,7 @@ async function sanitizeStaleOldRefs() {
 // ============================================================
 // تجهيز الجداول يتطلب مئات الأوامر، لذلك يُنفَّذ مرة واحدة لكل إصدار وليس عند كل تشغيل.
 // ⚠️ ارفع هذا الرقم كلما أضفت جدولاً أو عموداً جديداً في initDB
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 async function runBatch(statements) {
   if (statements.length) await db.batch(statements, 'write');
@@ -367,6 +367,8 @@ async function initDB() {
       admin_notes TEXT,
       tracking_number TEXT,
       shipping_status TEXT,
+      shipping_raw TEXT,
+      shipping_checked_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL
@@ -554,7 +556,9 @@ async function initDB() {
     ['products', 'hidden_by_stock', 'INTEGER NOT NULL DEFAULT 0'],
     ['order_items', 'stock_deducted', 'INTEGER NOT NULL DEFAULT 0'],
     ['product_color_images', 'pose', 'TEXT'],
-    ['orders', 'client_ref', 'TEXT']
+    ['orders', 'client_ref', 'TEXT'],
+    ['orders', 'shipping_raw', 'TEXT'],
+    ['orders', 'shipping_checked_at', 'TEXT']
   ];
   for (const [table, column, type] of newColumns) {
     try {
@@ -1877,10 +1881,12 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
     const args = [];
     if (status && status !== 'all') { sql += ' WHERE status = ?'; args.push(status); }
     sql += ' ORDER BY created_at DESC, id DESC';
-    const [result, allItems] = await db.batch([
+    const [result, allItems, deliveries] = await db.batch([
       { sql, args },
-      'SELECT * FROM order_items ORDER BY id'
+      'SELECT * FROM order_items ORDER BY id',
+      "SELECT order_id, MAX(created_at) AS at FROM order_status_history WHERE status = 'delivered' GROUP BY order_id"
     ], 'read');
+    const deliveredAt = new Map(deliveries.rows.map(d => [d.order_id, toIso(d.at)]));
     const itemsOf = groupBy(allItems.rows, 'order_id');
     const orders = [];
     for (const o of result.rows) {
@@ -1890,7 +1896,9 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
         deliveryMethod: o.delivery_method, deliveryCost: o.delivery_cost, subtotal: o.subtotal,
         discount: o.discount, total: o.total, status: o.status, notes: o.notes, adminNotes: o.admin_notes,
         trackingNumber: o.tracking_number || null,
-        shippingStatus: o.shipping_status || null,
+        shippingStatus: o.shipping_status || null, shippingRaw: o.shipping_raw || null,
+        shippingCheckedAt: toIso(o.shipping_checked_at) || null,
+        deliveredAt: o.status === 'delivered' ? deliveredAt.get(o.id) || null : null,
         createdAt: toIso(o.created_at), updatedAt: toIso(o.updated_at),
         items: (itemsOf.get(o.id) || []).map(r => ({
           productId: r.product_id, productName: r.product_name, colorName: r.color_name,
@@ -2033,7 +2041,8 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
       const o = orderRes.rows[0];
       displayId = `ORD-${o.id}`;
 
-      if (o.tracking_number && o.shipping_status === 'created') {
+      // طرد رجع أو أُلغي عند شركة التوصيل يمكن إرساله من جديد، وغير ذلك لا يُرسل مرتين
+      if (o.tracking_number && !['returned', 'cancelled'].includes(o.shipping_status)) {
         result.failed++;
         result.errors.push({ orderId: orderNumber, displayId, error: 'تم إرسال الطلب مسبقاً (رقم التتبع: ' + o.tracking_number + ')' });
         continue;
@@ -2161,7 +2170,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 
       // ✅ تحديث واحد فقط: رقم التتبع + حالة الشحن + تحويل حالة الطلب إلى "قيد التوصيل"
       await db.execute({
-        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
+        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', shipping_raw = NULL, shipping_checked_at = NULL, status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
         args: [trackingNum, o.id]
       });
 
@@ -2186,6 +2195,96 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 
   result.success = result.created > 0;
   res.json(result);
+});
+
+// ============================================================
+// 7.b2) ECOTRACK TRACKING — حالة الطلب تتحدث وحدها من شركة التوصيل
+// ============================================================
+const SHIPPING_FINAL = ['delivered', 'returned', 'cancelled', 'lost'];
+const SYNC_BATCH = 12;          // طرود في كل دفعة (الخدمة تسمح بـ 60 في الدقيقة)
+const SYNC_EVERY_MINUTES = 10;  // لا نسأل عن نفس الطرد أكثر من مرة كل 10 دقائق
+
+// بعد التسليم تنتقل شركة التوصيل إلى حالات الدفع ("مدفوع"...)، والطرد يبقى مُسلَّماً
+function readParcel(track) {
+  const events = Array.isArray(track?.events) ? track.events : [];
+  const last = events[events.length - 1] || {};
+  const raw = String(last.rawStatus || last.description || '').slice(0, 120);
+  let status = String(track?.status || 'unknown');
+  const handedOver = events.filter(e => e.status === 'delivered').pop();
+  if (status === 'unknown' && handedOver) status = 'delivered';
+  if (status === 'unknown' && /^(livr[ée]d?|encaiss[ée]d?|pay[ée]d?|paiements?)(?![a-zà-ÿ])/i.test(raw.trim())) status = 'delivered';
+  return { status, raw, at: (handedOver || last).timestamp };
+}
+// تاريخ التسليم كما سجلته شركة التوصيل، أو الآن إذا كان غير منطقي
+function deliveryTime(value, orderCreatedAt) {
+  const t = new Date(value || NaN).getTime(), created = new Date(toIso(orderCreatedAt)).getTime();
+  const ok = Number.isFinite(t) && t <= Date.now() && t >= created;
+  return new Date(ok ? t : Date.now()).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+app.post('/api/shipping/sync', authMiddleware, async (req, res) => {
+  const force = req.body?.force === true;
+  const result = { configured: true, checked: 0, failed: 0, remaining: 0, delivered: [], returned: [], error: null };
+  try {
+    const tokenRes = await db.execute("SELECT value FROM settings WHERE key = 'ecotrackToken'");
+    const token = tokenRes.rows[0]?.value;
+    if (!token) return res.json({ ...result, configured: false });
+
+    const due = await db.execute({
+      sql: `SELECT id, order_number, tracking_number, shipping_status, subtotal, created_at, COUNT(*) OVER () AS due
+            FROM orders
+            WHERE tracking_number <> '' AND status NOT IN ('delivered', 'cancelled')
+              AND COALESCE(shipping_status, '') NOT IN (${SHIPPING_FINAL.map(() => '?').join(', ')})
+              AND (shipping_checked_at IS NULL OR shipping_checked_at <= datetime('now', ?))
+            ORDER BY shipping_checked_at, id LIMIT ?`,
+      args: [...SHIPPING_FINAL, force ? '-1 minutes' : `-${SYNC_EVERY_MINUTES} minutes`, SYNC_BATCH]
+    });
+    if (!due.rows.length) return res.json(result);
+    result.remaining = Number(due.rows[0].due) - due.rows.length;
+    // نحجزها أولاً حتى لا تسأل صفحتان مفتوحتان عن نفس الطرود
+    await db.execute({
+      sql: `UPDATE orders SET shipping_checked_at = datetime('now') WHERE id IN (${due.rows.map(() => '?').join(', ')})`,
+      args: due.rows.map(o => o.id)
+    });
+
+    const shipping = getDzship()({ courier: 'abdelivery', credentials: { token }, timeoutMs: 8000 });
+    await Promise.all(due.rows.map(async (o) => {
+      try {
+        const parcel = readParcel(await shipping.track(o.tracking_number));
+        result.checked++;
+        if (parcel.status === 'delivered') {
+          // الشرط داخل الأمر نفسه: لا يُسجَّل التسليم مرتين ولا نغيّر طلباً ألغاه الأدمن في هذه اللحظة
+          const upd = await db.execute({
+            sql: `UPDATE orders SET status = 'delivered', shipping_status = 'delivered', shipping_raw = ?, updated_at = datetime('now')
+                  WHERE id = ? AND tracking_number = ? AND status NOT IN ('delivered', 'cancelled')`,
+            args: [parcel.raw || null, o.id, o.tracking_number]
+          });
+          if (!upd.rowsAffected) return;
+          await db.execute({
+            sql: 'INSERT INTO order_status_history (order_id, status, note, created_at) VALUES (?, ?, ?, ?)',
+            args: [o.id, 'delivered', 'تحديث تلقائي من Ecotrack', deliveryTime(parcel.at, o.created_at)]
+          });
+          await logAction('Ecotrack', 'تسليم تلقائي', `وصل الطلب ${o.order_number} — رقم التتبع: ${o.tracking_number}`);
+          result.delivered.push({ displayId: `ORD-${o.id}`, subtotal: Number(o.subtotal) || 0 });
+        } else {
+          await db.execute({
+            sql: 'UPDATE orders SET shipping_status = ?, shipping_raw = ? WHERE id = ? AND tracking_number = ?',
+            args: [parcel.status, parcel.raw || null, o.id, o.tracking_number]
+          });
+          if (parcel.status === 'returned') result.returned.push({ displayId: `ORD-${o.id}` });
+        }
+      } catch (e) {
+        result.failed++;
+        result.error = e.code === 'rate_limited' ? 'خدمة التتبع مشغولة، ستُعاد المحاولة بعد قليل' : e.message;
+        console.warn(`[Ecotrack] track ORD-${o.id}:`, e.message);
+      }
+    }));
+    if (force && result.failed) await logError(new Error(result.error), req, 'ecotrack-sync', { failed: result.failed });
+    res.json(result);
+  } catch (err) {
+    await logError(err, req, 'ecotrack-sync');
+    res.status(500).json({ error: 'تعذّر تحديث الحالات من Ecotrack' });
+  }
 });
 
 // ============================================================
@@ -2563,6 +2662,11 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
                  (!['pending', 'confirmed'].includes(data.status) || stillReserved.has(item.product_id)) ? (Number(item.stock_deducted) || 0) : 0]
         });
       }
+      // تاريخ الحالات يرجع أيضاً: منه نعرف يوم التسليم في حساب الأرباح
+      await runBatch((data.statusHistory || []).map(h => ({
+        sql: 'INSERT INTO order_status_history (order_id, status, changed_by_user_id, note, created_at) VALUES (?, ?, ?, ?, ?)',
+        args: [newOrderId, h.status, h.changed_by_user_id ?? null, h.note ?? null, h.created_at]
+      })));
       await db.execute({ sql: 'DELETE FROM deleted_items WHERE id = ?', args: [id] });
       return res.json({ success: true, newId: newOrderId, message: 'تم استعادة الطلب ✓' });
     }
