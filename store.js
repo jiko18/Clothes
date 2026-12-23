@@ -373,6 +373,8 @@ document.body.insertAdjacentHTML('beforeend', `
           </div>
           <div class="order-summary">
             <h4><i class="fa-solid fa-receipt"></i> ملخص الطلب</h4>
+            <div id="checkoutItems"></div>
+            <p class="delivery-hint" id="cartKeptHint"></p>
             <div class="summary-row"><span>عدد القطع:</span><span id="summaryItemsCount"></span></div>
             <div class="summary-row"><span>المجموع الفرعي:</span><span id="summarySubtotal"></span></div>
             <div class="summary-row"><span>التوصيل:</span><span id="summaryDelivery"></span></div>
@@ -413,6 +415,7 @@ byId('infoModal').addEventListener('click', (e) => { if (e.target.id === 'infoMo
 
 // ==================== السلة ====================
 // العنصر: { itemId, productId, colorIndex, colorName, age, qty, price }
+let directItem = null; // منتج "اطلب الآن": يُطلب وحده دون المرور بالسلة
 let cart = [].concat(readStorage('babyshop_cart', [])).filter(it => it && it.itemId && it.productId && it.qty > 0);
 
 function saveCart() { writeStorage('babyshop_cart', cart); }
@@ -420,23 +423,29 @@ function saveCart() { writeStorage('babyshop_cart', cart); }
 function syncCart() {
   if (!productsLoaded) return;
   let removed = 0, repriced = 0;
-  cart = cart.filter(item => {
+  const stillValid = (item) => {
     const p = findProduct(item.productId);
-    if (!p) { removed++; return false; }
+    if (!p) return false;
     if (item.colorName && p.colors[item.colorIndex]?.name !== item.colorName) item.colorIndex = p.colors.findIndex(c => c.name === item.colorName);
     const option = p.colors[item.colorIndex];
-    if (!option || (option.ages.length && !option.ages.includes(item.age))) { removed++; return false; }
+    if (!option || (option.ages.length && !option.ages.includes(item.age))) return false;
     item.colorName = option.name;
     if (item.price !== p.price) { item.price = p.price; repriced++; }
     return true;
-  });
+  };
+  cart = cart.filter(item => stillValid(item) || (removed++, false));
   saveCart();
   renderCart();
+  // نموذج الطلب مفتوح: يجب أن يعرض نفس البيانات الجديدة
+  if (directItem && !stillValid(directItem)) directItem = { ...directItem, qty: 0 };
+  if (byId('checkoutModal').classList.contains('show')) { if (checkoutItems().length) updateCheckout(); else closeCheckout(); }
   if (removed) showToast('حُذف من سلتك منتج لم يعد متوفراً', 'info');
   else if (repriced) showToast('تغيّر سعر منتج في سلتك وتم تحديثه', 'info');
 }
-function cartCount() { return cart.reduce((sum, it) => sum + it.qty, 0); }
-function cartSubtotal() { return cart.reduce((sum, it) => sum + it.price * it.qty, 0); }
+function countOf(items) { return items.reduce((sum, it) => sum + it.qty, 0); }
+function subtotalOf(items) { return items.reduce((sum, it) => sum + it.price * it.qty, 0); }
+function cartCount() { return countOf(cart); }
+function cartSubtotal() { return subtotalOf(cart); }
 
 function addToCart(p, colorIndex, age, qty) {
   const same = cart.find(it => it.productId === p.id && it.colorIndex === colorIndex && it.age === age);
@@ -630,8 +639,12 @@ function saveDraft() {
   DRAFT_FIELDS.forEach(f => { draft[f] = byId('checkout' + f).value; });
   writeStorage(DRAFT_KEY, draft);
 }
-function openCheckout() {
-  if (!cart.length) return showToast('السلة فارغة', 'error');
+// ما يُطلب الآن: منتج "اطلب الآن" وحده، أو كل ما في السلة
+function checkoutItems() { return directItem ? [directItem].filter(it => it.qty > 0) : cart; }
+function openCheckout(item = null) {
+  if (sending) return showToast('جارٍ إرسال طلبك السابق، انتظر لحظة', 'info');
+  directItem = item;
+  if (!checkoutItems().length) return showToast('السلة فارغة', 'error');
   const draft = readStorage(DRAFT_KEY, {});
   DRAFT_FIELDS.forEach(f => { if (draft[f]) byId('checkout' + f).value = draft[f]; });
   const radio = document.querySelector(`input[name="delivery"][value="${draft.delivery === 'agency' ? 'agency' : 'home'}"]`);
@@ -643,7 +656,37 @@ function openCheckout() {
 }
 function closeCheckout() { byId('checkoutModal').classList.remove('show'); lockScroll(); }
 
+function renderCheckoutItems() {
+  const items = checkoutItems(), locked = sending ? 'disabled' : '';
+  byId('checkoutItems').innerHTML = items.map((item, i) => {
+    const p = findProduct(item.productId), option = p?.colors[item.colorIndex];
+    if (!option) return '';
+    return `<div class="checkout-item">
+      ${mediaHtml(coverOf(option), p.name, { width: 160 })}
+      <div class="checkout-item-info"><strong>${esc(p.name)}</strong><small>${esc([option.name, item.age].filter(Boolean).join(' · '))}</small><span>${money(item.price * item.qty)}</span></div>
+      <div class="qty-control"><button type="button" aria-label="إنقاص" ${item.qty > 1 ? locked : 'disabled'} onclick="changeCheckoutQty(${i}, -1)">−</button><span>${item.qty}</span><button type="button" aria-label="زيادة" ${locked} onclick="changeCheckoutQty(${i}, 1)">+</button></div>
+      ${items.length > 1 ? `<button type="button" class="checkout-item-remove" title="حذف" aria-label="حذف" ${locked} onclick="removeCheckoutItem(${i})"><i class="fa-solid fa-trash"></i></button>` : ''}
+    </div>`;
+  }).join('');
+  byId('cartKeptHint').textContent = directItem && cart.length ? 'المنتجات الموجودة في سلتك محفوظة، وليست ضمن هذا الطلب.' : '';
+}
+function changeCheckoutQty(index, delta) {
+  const item = checkoutItems()[index];
+  if (!item || sending) return;
+  item.qty = Math.min(999, Math.max(1, item.qty + delta));
+  if (!directItem) { saveCart(); renderCart(); }
+  setCheckoutError('');
+  updateCheckout();
+}
+function removeCheckoutItem(index) {
+  if (directItem || sending || !cart[index]) return;
+  removeFromCart(cart[index].itemId);
+  setCheckoutError('');
+  updateCheckout();
+}
+
 function updateCheckout() {
+  renderCheckoutItems();
   const wilaya = byId('checkoutWilaya').value, prices = deliveryOf(wilaya);
   byId('municipalityList').innerHTML = (MUNICIPALITIES[wilaya] || []).map(m => `<option value="${esc(m)}">`).join('');
   document.querySelectorAll('.delivery-option').forEach(label => {
@@ -662,10 +705,11 @@ function updateCheckout() {
   byId('deliveryHint').textContent = !wilaya ? 'اختر الولاية أولاً ليظهر سعر التوصيل'
     : unavailable ? (deliveryPrices ? 'التوصيل غير متاح لهذه الولاية حالياً' : 'تعذّر تحميل أسعار التوصيل — تحقق من الإنترنت ثم أعد اختيار الولاية')
     : selectedDelivery() === 'agency' && offices.length ? `اكتب البلدية التي توجد بها الوكالة، مثل: ${offices.join('، ')}` : '';
-  byId('summaryItemsCount').textContent = cartCount();
-  byId('summarySubtotal').textContent = money(cartSubtotal());
+  const items = checkoutItems(), subtotal = subtotalOf(items);
+  byId('summaryItemsCount').textContent = countOf(items);
+  byId('summarySubtotal').textContent = money(subtotal);
   byId('summaryDelivery').textContent = cost ? money(cost) : '—';
-  byId('summaryTotal').textContent = money(cartSubtotal() + cost);
+  byId('summaryTotal').textContent = money(subtotal + cost);
   const btn = byId('btnConfirmOrder');
   btn.disabled = sending || unavailable;
   btn.innerHTML = sending ? '<i class="fa-solid fa-spinner fa-spin"></i> جارٍ إرسال الطلب...' : unavailable ? 'التوصيل غير متاح لهذه الولاية' : CONFIRM_LABEL;
@@ -693,7 +737,8 @@ async function submitOrder() {
   if (sending) return;
   const form = byId('checkoutForm');
   if (!form.checkValidity()) return form.reportValidity();
-  if (!cart.length) return setCheckoutError('السلة فارغة');
+  const direct = directItem;
+  if (!checkoutItems().length) return setCheckoutError('السلة فارغة');
   const phone1 = cleanPhone(byId('checkoutPhone1').value), phone2 = cleanPhone(byId('checkoutPhone2').value);
   if (!/^0[567]\d{8}$/.test(phone1)) { setCheckoutError('رقم الهاتف غير صحيح: 10 أرقام تبدأ بـ 05 أو 06 أو 07'); return byId('checkoutPhone1').focus(); }
   if (phone2 && !/^0\d{8,9}$/.test(phone2)) { setCheckoutError('رقم الهاتف الثاني غير صحيح'); return byId('checkoutPhone2').focus(); }
@@ -704,7 +749,7 @@ async function submitOrder() {
     phone1, phone2: phone2 || null,
     wilaya: byId('checkoutWilaya').value, municipality: byId('checkoutMunicipality').value.trim(), address: byId('checkoutAddress').value.trim(),
     deliveryMethod: selectedDelivery(), deliveryCost: deliveryCost(),
-    items: cart.map(({ productId, colorIndex, colorName, age, qty, price }) => ({ productId, colorIndex, colorName, age, qty, price }))
+    items: checkoutItems().map(({ productId, colorIndex, colorName, age, qty, price }) => ({ productId, colorIndex, colorName, age, qty, price }))
   };
   sending = true;
   setCheckoutError('');
@@ -720,7 +765,9 @@ async function submitOrder() {
   sending = false;
 
   if (res?.ok) {
-    cart = [];
+    // "اطلب الآن" لا يفرغ السلة، لكنه يحذف منها نفس المنتج حتى لا يُطلب مرة ثانية
+    cart = direct ? cart.filter(it => !(it.productId === direct.productId && it.colorIndex === direct.colorIndex && it.age === direct.age)) : [];
+    directItem = null;
     saveCart(); renderCart();
     localStorage.removeItem('babyshop_order_ref');
     closeCheckout();
@@ -738,9 +785,7 @@ async function submitOrder() {
     await Promise.all([loadProducts(), loadDelivery()]);
     syncCart();
     if (window.onProductsRefreshed) window.onProductsRefreshed();
-    updateCheckout();
-    if (result.code !== 'PRICE_CHANGED' || !cart.length) { closeCheckout(); if (cart.length) openCart(); }
-    else setCheckoutError(result.error);
+    setCheckoutError(result.error);
     return showToast(result.error, 'error');
   }
   setCheckoutError(res ? (result.error || 'تعذّر تسجيل الطلب، حاول من جديد')

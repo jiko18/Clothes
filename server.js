@@ -1715,7 +1715,7 @@ function resolveCartItem(it, product) {
 
   const price = Number(product.price);
   if (it.price !== undefined && Number(it.price) !== price) {
-    throw new StockError(`تغيّر سعر "${product.name}" إلى ${price.toLocaleString('en-US')} د.ج — راجع السلة ثم أكّد الطلب`, product.id, 'PRICE_CHANGED');
+    throw new StockError(`تغيّر سعر "${product.name}" إلى ${price.toLocaleString('en-US')} د.ج — راجع المبلغ ثم أكّد الطلب`, product.id, 'PRICE_CHANGED');
   }
   const qty = parseInt(it.qty);
   const media = (option.images || []).filter(Boolean);

@@ -576,12 +576,9 @@
       addToCart(currentProduct, selectedColor, selectedAge, selectedQty);
       showToast('تمت إضافة المنتج إلى السلة ✓');
     }
-    // "اطلب الآن" لا يضاعف الكمية إذا كان نفس المنتج في السلة، ويفتح نموذج الطلب مباشرة
+    // "اطلب الآن" يطلب هذا المنتج وحده، ولا يضيف شيئاً إلى السلة
     function orderNow() {
-      const same = cart.find(it => it.productId === currentProduct.id && it.colorIndex === selectedColor && it.age === selectedAge);
-      if (same) { same.qty = selectedQty; saveCart(); renderCart(); }
-      else addToCart(currentProduct, selectedColor, selectedAge, selectedQty);
-      openCheckout();
+      openCheckout({ productId: currentProduct.id, colorIndex: selectedColor, colorName: currentOption().name, age: selectedAge, qty: selectedQty, price: currentProduct.price });
     }
 
     // ==================== تكبير الصور ====================

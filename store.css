@@ -65,6 +65,7 @@ html[data-theme="dark"] .checkout-error { color: #ff8a7a; }
 /* حتى لا يغطي الهيدر الثابت عنوان القسم عند الانتقال إليه */
 #productsSection, #categoriesSection { scroll-margin-top: 90px; }
 /* رأس نافذة الطلب ثابت أثناء التمرير: خلفيته يجب أن تكون معتمة */
+.checkout-header { background: #fdf1f6; }
 html[data-theme="dark"] .checkout-header { background: #241f3a; }
 html[data-theme="dark"] .checkout-footer { background: var(--bg-white); }
 /* الهاتف: الشعار والأيقونات في سطر واحد */
@@ -121,3 +122,18 @@ html[data-theme="dark"] .checkout-footer { background: var(--bg-white); }
   .category-card .overlay h3 { font-size: 0.88rem; }
   .category-card .overlay span { display: none; }
 }
+
+/* منتجات الطلب داخل الملخص */
+.checkout-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,0.18); }
+.checkout-item > img, .checkout-item > video, .checkout-item > .media-empty { width: 52px; height: 66px; min-height: 0; border-radius: 8px; object-fit: cover; object-position: center top; flex-shrink: 0; }
+.checkout-item-info { flex: 1; min-width: 0; line-height: 1.6; }
+.checkout-item-info strong { display: block; font-size: 0.86rem; color: var(--text-dark); overflow-wrap: anywhere; line-height: 1.45; }
+.checkout-item-info small { display: block; font-size: 0.75rem; color: var(--text-gray); }
+.checkout-item-info span { font-size: 0.86rem; font-weight: 800; color: var(--primary-dark); }
+.checkout-item .qty-control { flex-shrink: 0; }
+.checkout-item .qty-control span { min-width: 22px; }
+.checkout-item .qty-control button { width: 34px; height: 36px; font-size: 1.1rem; }
+.checkout-item .qty-control button:disabled { opacity: 0.35; cursor: not-allowed; background: transparent; color: inherit; }
+.checkout-item-remove { border: none; background: none; color: #e74c3c; cursor: pointer; padding: 8px 4px; font-size: 0.9rem; flex-shrink: 0; }
+#checkoutItems { margin-bottom: 10px; }
+#cartKeptHint { margin: 0 0 10px; }
