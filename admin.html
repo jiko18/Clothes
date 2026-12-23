@@ -302,7 +302,6 @@
     .mt-empty.more{border-color:var(--secondary);color:var(--secondary)}
     .mt-link{margin-top:10px;border:none;background:none;color:var(--text-gray);font-family:inherit;font-size:.76rem;font-weight:700;cursor:pointer;text-decoration:underline}
     .mt-link:hover{color:var(--primary)}
-    .colors-empty{padding:22px 14px;text-align:center;color:var(--text-gray);font-weight:700;font-size:.88rem;line-height:1.9}
     /* نافذة اختيار اللون */
     #colorPickerModal{z-index:1500}
     #colorPickerModal .modal{max-width:600px}
@@ -395,11 +394,16 @@
     .user-role-badge{display:inline-block;padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:800}
     .role-admin{background:rgba(255,107,129,.15);color:var(--primary)}
     .role-staff,.role-manager{background:rgba(9,132,227,.15);color:var(--info)}
-    .set-toggle-banner{display:flex;align-items:center;gap:12px;padding:14px;background:linear-gradient(135deg,rgba(108,92,231,.08),rgba(255,107,129,.08));border:2px solid var(--secondary);border-radius:12px;margin-bottom:16px;cursor:pointer}
-    .set-toggle-banner input{width:20px;height:20px;cursor:pointer;accent-color:var(--secondary)}
-    .set-toggle-banner .set-icon{font-size:1.4rem;color:var(--secondary)}
-    .set-toggle-banner strong{display:block;font-size:.95rem;color:var(--text)}
-    .set-toggle-banner small{display:block;font-size:.78rem;color:var(--text-gray);font-weight:600}
+    .kind-choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+    .kind-choice button{display:flex;align-items:center;gap:12px;padding:14px;border:2px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);cursor:pointer;text-align:right;font-family:inherit}
+    .kind-choice i{font-size:1.4rem;color:var(--text-gray)}
+    .kind-choice strong{display:block;font-size:.95rem}
+    .kind-choice small{display:block;font-size:.75rem;color:var(--text-gray);font-weight:600}
+    .kind-choice button.active{border-color:var(--secondary);background:rgba(108,92,231,.08)}
+    .kind-choice button.active i{color:var(--secondary)}
+    .cc-title{font-size:.88rem;font-weight:800;color:var(--text);margin-bottom:10px}
+    .cc-title small{font-weight:600;color:var(--text-gray)}
+    .cc-single-color{margin-top:16px}
     .combo-card{background:linear-gradient(135deg,rgba(108,92,231,.04),rgba(255,107,129,.04));border-radius:12px;padding:16px;margin-bottom:16px;border:2px solid var(--secondary)}
     .combo-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed var(--border)}
     .combo-header input{flex:1;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;background:var(--card-bg);color:var(--text);font-family:inherit;font-weight:700;outline:none}
@@ -1060,18 +1064,15 @@
 
         <div class="fg" style="margin-top:20px;">
           <label style="font-size:1rem; color:var(--primary); margin-bottom:10px;"><i class="fa-solid fa-palette"></i> الألوان والصور والفيديوهات</label>
-          <div class="set-toggle-banner" onclick="document.getElementById('pIsSet').click();">
-            <input type="checkbox" id="pIsSet" onchange="toggleSetMode()" onclick="event.stopPropagation();">
-            <span class="set-icon"><i class="fa-solid fa-layer-group"></i></span>
-            <div>
-              <strong>هذا المنتج طقم (يشمل عدة قطع)</strong>
-              <small>مثل: قميص + سروال — كل قطعة لها لونها وصورها المستقلة</small>
-            </div>
+          <input type="checkbox" id="pIsSet" hidden>
+          <div class="kind-choice" role="radiogroup" aria-label="نوع المنتج">
+            <button type="button" id="kindSingle" role="radio" onclick="chooseKind(false)"><i class="fa-solid fa-shirt"></i><span><strong>قطعة واحدة</strong><small>قميص، فستان، حذاء...</small></span></button>
+            <button type="button" id="kindSet" role="radio" onclick="chooseKind(true)"><i class="fa-solid fa-layer-group"></i><span><strong>طقم</strong><small>عدة قطع معاً: قميص + سروال</small></span></button>
           </div>
           <div id="colorsList"></div>
           <div id="combosList" style="display:none;"></div>
           <button type="button" class="add-color-btn" id="addColorBtn" onclick="addColorRow()">
-            <i class="fa-solid fa-plus-circle"></i> <span id="addColorText">إضافة لون آخر</span>
+            <i class="fa-solid fa-plus-circle"></i> <span id="addColorText">المنتج متوفر بلون آخر؟ أضفه مع صوره</span>
           </button>
           <button type="button" class="add-color-btn" id="addComboBtn" onclick="addCombo()" style="display:none;">
             <i class="fa-solid fa-plus"></i> إضافة طقم/تركيبة جديدة
@@ -2646,20 +2647,42 @@
     // ============================================================
     // COLOR ROWS
     // ============================================================
+    // قطعة بلون واحد لم يحدده الأدمن: يُحفظ بهذا الاسم، ولا يعرض الموقع خيار لون للزبون (نفس الاسم في store.js)
+    const NO_COLOR = 'كما في الصورة';
+    function blankColor() { return { name: '', hex: '#cccccc', media: [] }; }
     function renderColorsRows() {
-      document.getElementById('addColorText').textContent = colorRows.length ? 'إضافة لون آخر' : 'اختر لون المنتج';
-      document.getElementById('colorsList').innerHTML = colorRows.length
-        ? colorRows.map((c, ci) => `<div class="color-card">
+      if (!colorRows.length) colorRows.push(blankColor()); // خانات الصور ظاهرة دائماً
+      const single = colorRows.length === 1;
+      document.getElementById('addColorText').textContent = single ? 'المنتج متوفر بلون آخر؟ أضفه مع صوره' : 'إضافة لون آخر';
+      document.getElementById('colorsList').innerHTML = colorRows.map((c, ci) => single
+        ? `<div class="color-card">
+            <div class="cc-title"><i class="fa-solid fa-images"></i> صور المنتج * <small>صورة واحدة تكفي</small></div>
+            ${mediaGridHtml('color', ci)}
+            <div class="cc-single-color">
+              <div class="cc-title"><i class="fa-solid fa-palette"></i> لون المنتج <small>(اختياري)</small></div>
+              <div class="cc-head" style="margin-bottom:0;">
+                ${colorButtonHtml(c, `changeColor(${ci})`)}
+                ${c.name ? `<button type="button" class="cc-del" onclick="clearColor(${ci})" title="بدون لون" aria-label="بدون لون"><i class="fa-solid fa-xmark"></i></button>` : ''}
+              </div>
+            </div>
+          </div>`
+        : `<div class="color-card">
             <div class="cc-head">
               ${colorButtonHtml(c, `changeColor(${ci})`)}
               <button type="button" class="cc-del" onclick="removeColorRow(${ci})" title="حذف اللون" aria-label="حذف اللون"><i class="fa-solid fa-trash"></i></button>
             </div>
             ${mediaGridHtml('color', ci)}
-          </div>`).join('')
-        : '<div class="colors-empty">1. اختر لون المنتج &nbsp;←&nbsp; 2. أضف صوره من الأمام والخلف والجانب<br>ثم كرّر ذلك لكل لون آخر</div>';
+          </div>`).join('');
     }
+    function clearColor(ci) { Object.assign(colorRows[ci], { name: '', hex: '#cccccc' }); renderColorsRows(); }
     function usedColorNames(exceptIndex) { return colorRows.filter((_, i) => i !== exceptIndex).map(c => c.name).filter(Boolean); }
     function addColorRow() {
+      // مع أكثر من لون يجب أن يعرف الزبون لون كل مجموعة صور
+      const unnamed = colorRows.findIndex(c => !c.name);
+      if (unnamed >= 0) {
+        showToast('حدّد أولاً لون الصور الموجودة، ثم أضف اللون الآخر', 'info');
+        return changeColor(unnamed);
+      }
       openColorPicker(null, usedColorNames(-1), (color) => {
         colorRows.push({ ...color, media: [] });
         renderColorsRows();
@@ -2671,7 +2694,7 @@
       openColorPicker(row, usedColorNames(ci), (color) => { Object.assign(row, color); renderColorsRows(); });
     }
     function removeColorRow(i) {
-      if (colorRows[i].media.length && !confirm(`حذف اللون "${colorRows[i].name}" وكل صوره؟`)) return;
+      if (colorRows[i].media.length && !confirm(`حذف اللون "${colorRows[i].name || i + 1}" وكل صوره؟`)) return;
       colorRows.splice(i, 1); renderColorsRows();
     }
 
@@ -2736,7 +2759,7 @@
         ageRows = [...(p.ages || [])];
         detailRows = [...(p.details || [])];
         colorRows = (p.colors || []).map(c => ({
-          name: c.name || '', hex: c.hex || '#cccccc',
+          name: c.name === NO_COLOR ? '' : c.name || '', hex: c.hex || '#cccccc',
           media: toMedia((c.images && c.images.length) ? c.images : [c.image], c.imagePoses)
         }));
         initStockFields(p.stockQuantity ?? null, !!p.hidden);
@@ -2777,7 +2800,6 @@
               parts: g.parts, availableAges: g.availableAges !== null ? g.availableAges : [...(p.ages || [])]
             }));
           } else { comboRows = []; }
-          toggleSetMode();
         }
       } else {
         document.getElementById('productModalTitle').innerHTML = '<i class="fa-solid fa-plus"></i> إضافة منتج جديد';
@@ -2798,7 +2820,7 @@
         colorRows = [];
         initStockFields(null, false);
       }
-      renderAgesRows(); renderDetailsRows(); renderColorsRows();
+      renderAgesRows(); renderDetailsRows(); renderColorsRows(); toggleSetMode();
     }
     function closeProductModal() { document.getElementById('productModal').classList.remove('show'); }
 
@@ -2848,10 +2870,10 @@
           if (!(combo.availableAges || []).filter(a => cleanAges.includes(a)).length) return showToast(`الطقم "${combo.name || ci+1}": يجب اختيار عمر واحد على الأقل`, 'error');
         }
       } else {
-        if (!colorRows.length) return showToast('اختر لوناً واحداً على الأقل للمنتج', 'error');
-        for (let i = 0; i < colorRows.length; i++) {
+        if (!colorRows.some(c => c.media.length)) return showToast('أضف صورة واحدة على الأقل للمنتج', 'error');
+        for (let i = 0; colorRows.length > 1 && i < colorRows.length; i++) {
           const c = colorRows[i];
-          if (!c.name?.trim()) return showToast(`اللون رقم ${i+1}: الاسم مطلوب`, 'error');
+          if (!c.name?.trim()) return showToast(`مجموعة الصور رقم ${i+1}: اختر لونها`, 'error');
           if (!c.media.length) return showToast(`اللون "${c.name}": يحتاج صورة واحدة على الأقل`, 'error');
         }
       }
@@ -2866,7 +2888,7 @@
               name: part.name, hex: part.hex, comboName: combo.name, partLabel: part.label, ...mediaFields(combo),
               comboAvailableAges: cleanAges.filter(a => (combo.availableAges || []).includes(a))
             })))
-          : colorRows.map(c => ({ name: c.name.trim(), hex: c.hex, ...mediaFields(c) }));
+          : colorRows.map(c => ({ name: c.name.trim() || NO_COLOR, hex: c.hex, ...mediaFields(c) }));
         const payload = {
           name, category, categoryLabel, gender, price, oldPrice,
           badge: badge || null, badgeColor, badgeColorName,
@@ -3574,8 +3596,27 @@
       document.getElementById('colorsList').style.display = isSet ? 'none' : 'block';
       document.getElementById('addColorBtn').style.display = isSet ? 'none' : 'flex';
       document.getElementById('addComboBtn').style.display = isSet ? 'flex' : 'none';
+      [['kindSingle', !isSet], ['kindSet', isSet]].forEach(([id, on]) => {
+        const btn = document.getElementById(id);
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-checked', on);
+      });
       if (isSet && comboRows.length === 0) addCombo();
       if (isSet) renderCombosRows();
+    }
+    // الصور التي أضافها الأدمن قبل أن يغيّر رأيه تنتقل معه ولا تضيع
+    function chooseKind(isSet) {
+      const sw = document.getElementById('pIsSet');
+      if (sw.checked === isSet) return;
+      sw.checked = isSet;
+      const from = isSet ? colorRows : comboRows, photos = from.find(row => row.media.length)?.media;
+      toggleSetMode();
+      const to = isSet ? comboRows : colorRows;
+      if (photos && !to.some(row => row.media.length)) {
+        if (!to.length) to.push(blankColor());
+        to[0].media = photos;
+      }
+      if (isSet) renderCombosRows(); else renderColorsRows();
     }
     function addCombo() {
       let nextNumber = comboRows.length + 1;

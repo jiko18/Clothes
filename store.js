@@ -178,18 +178,19 @@ function renderFooter() {
 let products = [];
 let productsLoaded = false; // false = لم نستطع التحميل، فلا نلمس السلة المحفوظة
 
+const NO_COLOR = 'كما في الصورة'; // قطعة بلون واحد لم يحدد الأدمن اسمه: لا نعرض للزبون خيار لون
 // خيارات المنتج: ألوان عادية، أو أطقم (كل طقم له قطع وصور وأعمار)
 function normalizeProduct(p) {
   const ages = p.ages || [];
   if (p.isSet && p.combos?.length) {
     p.colors = p.combos.map(c => ({
-      name: c.name, images: (c.images || []).filter(Boolean),
+      name: c.name, label: c.name, images: (c.images || []).filter(Boolean),
       parts: (c.parts || []).map(pt => ({ name: pt.label || 'قطعة', colorName: pt.name || '', hex: safeColor(pt.hex) })),
       ages: c.availableAges?.length ? c.availableAges : ages
     }));
   } else {
     p.isSet = false;
-    p.colors = (p.colors || []).map(c => ({ name: c.name, hex: safeColor(c.hex), images: (c.images || []).filter(Boolean), ages }));
+    p.colors = (p.colors || []).map(c => ({ name: c.name, label: c.name === NO_COLOR ? '' : c.name, hex: safeColor(c.hex), images: (c.images || []).filter(Boolean), ages }));
   }
   p.ages = ages;
   return p;
@@ -237,7 +238,7 @@ function choiceOf(p) {
 function cardOptionsHtml(p) {
   const pick = choiceOf(p), option = p.colors[pick.color];
   return `
-    <div class="color-swatches">${p.colors.map((c, i) => `<button type="button" class="swatch ${i === pick.color ? 'active' : ''}" style="background:${swatchBackground(c)};" title="${esc(c.name)}" aria-label="${esc(c.name)}" onclick="event.stopPropagation(); pickCardColor(${p.id}, ${i})"></button>`).join('')}</div>
+    <div class="color-swatches" ${p.colors.length === 1 && !option.label ? 'style="display:none;"' : ''}>${p.colors.map((c, i) => `<button type="button" class="swatch ${i === pick.color ? 'active' : ''}" style="background:${swatchBackground(c)};" title="${esc(c.name)}" aria-label="${esc(c.name)}" onclick="event.stopPropagation(); pickCardColor(${p.id}, ${i})"></button>`).join('')}</div>
     <div class="age-tags">${option.ages.map((a, i) => `<button type="button" class="age-tag ${a === pick.age ? 'active' : ''}" onclick="event.stopPropagation(); pickCardAge(${p.id}, ${i})">${esc(a)}</button>`).join('')}</div>`;
 }
 function renderProductCard(p) {
@@ -471,7 +472,7 @@ function renderCart() {
       ${mediaHtml(coverOf(option), p.name, { width: 200 })}
       <div class="cart-item-info">
         <h4>${esc(p.name)}</h4>
-        <div class="cart-item-variants"><span class="variant-tag">${option.parts ? '' : `<i class="variant-dot" style="background:${option.hex}"></i>`}${esc(option.name)}</span>${parts}${item.age ? `<span class="variant-tag">${esc(item.age)}</span>` : ''}</div>
+        <div class="cart-item-variants">${option.label ? `<span class="variant-tag">${option.parts ? '' : `<i class="variant-dot" style="background:${option.hex}"></i>`}${esc(option.label)}</span>` : ''}${parts}${item.age ? `<span class="variant-tag">${esc(item.age)}</span>` : ''}</div>
         <div class="cart-item-price">${money(item.price * item.qty)}</div>
         <div class="cart-item-actions" onclick="event.stopPropagation();">
           <div class="qty-control"><button aria-label="إنقاص" onclick="updateQty('${id}', -1)">−</button><span>${item.qty}</span><button aria-label="زيادة" onclick="updateQty('${id}', 1)">+</button></div>
@@ -524,6 +525,7 @@ function renderEditModal() {
   byId('editModalTitle').textContent = p.name;
   byId('editModalPrice').textContent = money(p.price);
   byId('editModalColorLabel').textContent = `${p.isSet ? 'الطقم' : 'اللون'}: ${option.name}`;
+  byId('editModalColors').closest('.edit-section').style.display = p.colors.length === 1 && !option.label ? 'none' : '';
   byId('editModalColors').innerHTML = p.colors.map((c, i) => `<button type="button" class="swatch ${i === editing.color ? 'active' : ''}" style="background:${swatchBackground(c)};" title="${esc(c.name)}" aria-label="${esc(c.name)}" onclick="pickEditColor(${i})"></button>`).join('');
   byId('editModalAges').innerHTML = p.ages.map((a, i) => option.ages.includes(a)
     ? `<button type="button" class="age-tag ${a === editing.age ? 'active' : ''}" onclick="pickEditAge(${i})">${esc(a)}</button>`
@@ -663,7 +665,7 @@ function renderCheckoutItems() {
     if (!option) return '';
     return `<div class="checkout-item">
       ${mediaHtml(coverOf(option), p.name, { width: 160 })}
-      <div class="checkout-item-info"><strong>${esc(p.name)}</strong><small>${esc([option.name, item.age].filter(Boolean).join(' · '))}</small><span>${money(item.price * item.qty)}</span></div>
+      <div class="checkout-item-info"><strong>${esc(p.name)}</strong><small>${esc([option.label, item.age].filter(Boolean).join(' · '))}</small><span>${money(item.price * item.qty)}</span></div>
       <div class="qty-control"><button type="button" aria-label="إنقاص" ${item.qty > 1 ? locked : 'disabled'} onclick="changeCheckoutQty(${i}, -1)">−</button><span>${item.qty}</span><button type="button" aria-label="زيادة" ${locked} onclick="changeCheckoutQty(${i}, 1)">+</button></div>
       ${items.length > 1 ? `<button type="button" class="checkout-item-remove" title="حذف" aria-label="حذف" ${locked} onclick="removeCheckoutItem(${i})"><i class="fa-solid fa-trash"></i></button>` : ''}
     </div>`;

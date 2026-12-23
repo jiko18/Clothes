@@ -489,7 +489,7 @@
           <span class="detail-category">${esc(p.categoryLabel)}</span>
           <h1 class="detail-title">${esc(p.name)}</h1>
 
-          <div class="detail-section" style="margin-top: 12px; margin-bottom: 20px;">
+          <div class="detail-section" style="margin-top: 12px; margin-bottom: 20px; ${option.label ? '' : 'display:none;'}">
             <div class="detail-section-label"><span><i class="fa-solid fa-palette"></i> ${p.isSet ? 'الطقم' : 'اللون'}</span><span class="selected-value">${esc(option.name)}</span></div>
             ${p.colors.length > 1 ? `<div class="detail-swatches">${p.colors.map((c, i) => `<button type="button" class="detail-swatch ${i === selectedColor ? 'active' : ''}" style="background:${swatchBackground(c)};" title="${esc(c.name)}" aria-label="${esc(c.name)}" onclick="selectColor(${i})"></button>`).join('')}</div>` : ''}
           </div>
@@ -536,7 +536,7 @@
         </div>`;
       renderMainMedia();
       changeQty(0);
-      renderWhatsapp(`السلام عليكم، أريد الاستفسار عن: ${p.name} (${option.name}${selectedAge ? '، ' + selectedAge : ''})\n${location.origin}/product.html?id=${p.id}`);
+      renderWhatsapp(`السلام عليكم، أريد الاستفسار عن: ${p.name} (${[option.label, selectedAge].filter(Boolean).join('، ')})\n${location.origin}/product.html?id=${p.id}`);
       buyBarWatcher.disconnect();
       buyBarWatcher.observe(document.querySelector('.detail-actions'));
     }
@@ -570,7 +570,7 @@
       byId('detailTotalFormula').textContent = `${selectedQty} × ${money(currentProduct.price)}`;
       byId('detailTotalPrice').textContent = money(currentProduct.price * selectedQty);
       byId('buyBarPrice').textContent = money(currentProduct.price * selectedQty);
-      byId('buyBarChoice').textContent = [currentOption().name, selectedAge, selectedQty > 1 ? `${selectedQty} قطع` : ''].filter(Boolean).join(' · ');
+      byId('buyBarChoice').textContent = [currentOption().label, selectedAge, selectedQty > 1 ? `${selectedQty} قطع` : ''].filter(Boolean).join(' · ');
     }
     function addCurrentToCart() {
       addToCart(currentProduct, selectedColor, selectedAge, selectedQty);
@@ -591,7 +591,7 @@
     function updateLightbox() {
       const images = currentOption().images;
       byId('lightboxMedia').innerHTML = mediaHtml(images[selectedImage], currentProduct.name, { width: 1800, controls: true });
-      byId('lightboxCounter').innerHTML = `<span class="color-dot" style="background:${swatchBackground(currentOption())};"></span>${esc(currentOption().name)} · ${selectedImage + 1} / ${images.length}`;
+      byId('lightboxCounter').innerHTML = `${currentOption().label ? `<span class="color-dot" style="background:${swatchBackground(currentOption())};"></span>${esc(currentOption().label)} · ` : ''}${selectedImage + 1} / ${images.length}`;
       document.querySelectorAll('.lightbox-nav').forEach(b => { b.style.display = images.length > 1 ? 'flex' : 'none'; });
     }
     function lightboxNav(dir) {
