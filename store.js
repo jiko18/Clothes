@@ -155,9 +155,9 @@ function renderFooter() {
       <div class="footer-col">
         <h4>روابط سريعة</h4>
         <ul>
-          <li><a href="index.html">الرئيسية</a></li>
-          <li><a href="index.html#productsSection">المنتجات</a></li>
-          ${CATEGORY_KEYS.filter(hasProducts).length > 1 ? '<li><a href="index.html#categoriesSection">التصنيفات</a></li>' : ''}
+          <li><a href="/">الرئيسية</a></li>
+          <li><a href="/#productsSection">المنتجات</a></li>
+          ${CATEGORY_KEYS.filter(hasProducts).length > 1 ? '<li><a href="/#categoriesSection">التصنيفات</a></li>' : ''}
           <li><a href="#" onclick="event.preventDefault(); openCart();">سلة التسوق</a></li>
         </ul>
       </div>
@@ -257,7 +257,7 @@ function renderProductCard(p) {
       </div>
       <div class="product-info" onclick="viewProduct(${p.id})">
         <span class="category-label">${esc(p.categoryLabel)}</span>
-        <h3><a href="product.html?id=${p.id}" onclick="event.stopPropagation()">${esc(p.name)}</a></h3>
+        <h3><a href="/product/${p.id}" onclick="event.stopPropagation()">${esc(p.name)}</a></h3>
         <div class="price"><span class="current">${money(p.price)}</span>${p.oldPrice > p.price ? `<span class="old">${money(p.oldPrice)}</span>` : ''}</div>
         <div class="card-options">${cardOptionsHtml(p)}</div>
       </div>
@@ -280,7 +280,7 @@ function pickCardAge(id, index) {
   pick.age = p.colors[pick.color].ages[index];
   refreshCard(p);
 }
-function viewProduct(id) { window.location.href = `product.html?id=${id}`; }
+function viewProduct(id) { window.location.href = `/product/${id}`; }
 function addCardToCart(id) {
   const p = findProduct(id);
   if (!p) return;
@@ -848,10 +848,10 @@ async function submitOrder() {
   byId('logo').addEventListener('click', (e) => {
     e.preventDefault();
     clearTimeout(timer);
-    if (++clicks >= 5) { window.location.href = 'admin.html'; return; }
+    if (++clicks >= 5) { window.location.href = '/admin'; return; }
     timer = setTimeout(() => {
       if (clicks === 1) {
-        if (window.onHomeClick) window.onHomeClick(); else window.location.href = 'index.html';
+        if (window.onHomeClick) window.onHomeClick(); else window.location.href = '/';
       }
       clicks = 0;
     }, 350);

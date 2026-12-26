@@ -33,10 +33,26 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // فهو يحتوي env (مفاتيح قاعدة البيانات وCloudinary) وserver.js
 // Vercel يحتفظ بنسخة من الصفحات قرب الزائر ويمسحها عند كل نشر جديد؛ المتصفح يتحقق دائماً من آخر نسخة
 const PAGE_CACHE = 'public, max-age=0, must-revalidate, s-maxage=86400';
+const sendPage = name => (req, res) => res.sendFile(path.join(__dirname, name), { headers: { 'Cache-Control': PAGE_CACHE } });
+
+// روابط نظيفة: / و /product/33 و /admin
+app.get('/admin', sendPage('admin.html'));
+app.get('/product/:id(\\d+)', sendPage('product.html'));
+// الروابط القديمة (التي أُرسلت للزبائن أو حُفظت) تتحول إلى الجديدة مع بقاء باقي العنوان كما هو
+app.get(['/index.html', '/product.html', '/admin.html', '/product'], (req, res) => {
+  const page = req.path.toLowerCase().replace(/^\/|\.html|\/$/g, '');
+  const params = new URLSearchParams(req.url.split('?')[1] || '');
+  let target = page === 'admin' ? '/admin' : '/';
+  if (page === 'product' && /^\d+$/.test(params.get('id') || '')) {
+    target = `/product/${params.get('id')}`;
+    params.delete('id');
+  }
+  const rest = params.toString();
+  res.setHeader('Cache-Control', 'no-cache');
+  res.redirect(301, target + (rest ? `?${rest}` : ''));
+});
+
 const PUBLIC_FILES = {
-  '/index.html': path.join(__dirname, 'index.html'),
-  '/product.html': path.join(__dirname, 'product.html'),
-  '/admin.html': path.join(__dirname, 'admin.html'),
   '/store.js': path.join(__dirname, 'store.js'),
   '/store.css': path.join(__dirname, 'store.css')
 };

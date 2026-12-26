@@ -386,7 +386,7 @@
     .detail-fav{display:inline-flex;align-items:center;gap:8px;margin:14px 0 20px;padding:9px 20px;border-radius:50px;border:1.5px solid rgba(128,128,128,0.3);background:transparent;color:var(--text-gray);font-weight:700;font-size:0.85rem;cursor:pointer}
     .detail-fav.wishlisted{color:var(--primary);border-color:var(--primary)}
   </style>
-  <link rel="stylesheet" href="store.css">
+  <link rel="stylesheet" href="/store.css">
 </head>
 <body>
 
@@ -394,23 +394,23 @@
 
   <header class="header" id="header">
     <div class="header-inner">
-      <a href="index.html" class="logo" id="logo"><i class="fa-solid fa-child-reaching"></i> NOVA STORE</a>
+      <a href="/" class="logo" id="logo"><i class="fa-solid fa-child-reaching"></i> NOVA STORE</a>
       <div class="search-bar">
         <input type="text" id="searchInput" placeholder="ابحث عن ملابس، أحذية، إكسسوارات...">
         <button id="searchBtn" aria-label="بحث"><i class="fa-solid fa-magnifying-glass"></i></button>
       </div>
       <div class="header-icons">
         <button class="theme-toggle" id="themeToggle" aria-label="الوضع الليلي"><i class="fa-solid fa-moon"></i></button>
-        <a href="index.html?fav=1" id="wishlistToggle" aria-label="المفضلة"><i class="fa-regular fa-heart"></i><span class="wishlist-count" id="wishlistCount">0</span></a>
+        <a href="/?fav=1" id="wishlistToggle" aria-label="المفضلة"><i class="fa-regular fa-heart"></i><span class="wishlist-count" id="wishlistCount">0</span></a>
         <a href="#" id="cartToggle" aria-label="السلة"><i class="fa-solid fa-bag-shopping"></i><span class="cart-count" id="cartCount">0</span></a>
       </div>
     </div>
   </header>
 
   <div class="breadcrumb" id="breadcrumb">
-    <a href="index.html"><i class="fa-solid fa-house"></i> الرئيسية</a>
+    <a href="/"><i class="fa-solid fa-house"></i> الرئيسية</a>
     <i class="fa-solid fa-chevron-left"></i>
-    <a href="index.html#productsSection" id="breadcrumbCategory">المنتجات</a>
+    <a href="/#productsSection" id="breadcrumbCategory">المنتجات</a>
     <i class="fa-solid fa-chevron-left"></i>
     <span class="current" id="breadcrumbProduct">...</span>
   </div>
@@ -451,7 +451,7 @@
     <button type="button" class="buy-bar-cart" aria-label="أضف إلى السلة" onclick="addCurrentToCart()"><i class="fa-solid fa-cart-plus"></i></button>
     <button type="button" onclick="orderNow()"><i class="fa-solid fa-bolt"></i> اطلب الآن</button>
   </div>
-  <script src="store.js"></script>
+  <script src="/store.js"></script>
   <script>
     // الأجزاء المشتركة (السلة، الطلب، المفضلة، الفوتر...) موجودة في store.js
     let currentProduct = null;
@@ -466,7 +466,7 @@
       toggleBuyBar(false);
       byId('breadcrumbProduct').textContent = 'منتج غير متوفر';
       byId('productDetailGrid').innerHTML = `<div class="page-note"><i class="fa-solid fa-box-open"></i>
-        <p>هذا المنتج نفد أو لم يعد موجوداً.</p><a class="note-btn" href="index.html#productsSection">تصفح منتجات أخرى</a></div>`;
+        <p>هذا المنتج نفد أو لم يعد موجوداً.</p><a class="note-btn" href="/#productsSection">تصفح منتجات أخرى</a></div>`;
     }
 
     function renderProductDetail() {
@@ -475,7 +475,7 @@
       const fav = isWishlisted(p.id);
       const category = byId('breadcrumbCategory');
       category.textContent = p.categoryLabel;
-      category.href = `index.html?category=${encodeURIComponent(p.category)}`;
+      category.href = `/?category=${encodeURIComponent(p.category)}`;
       byId('breadcrumbProduct').textContent = p.name;
 
       byId('productDetailGrid').innerHTML = `
@@ -536,7 +536,7 @@
         </div>`;
       renderMainMedia();
       changeQty(0);
-      renderWhatsapp(`السلام عليكم، أريد الاستفسار عن: ${p.name} (${[option.label, selectedAge].filter(Boolean).join('، ')})\n${location.origin}/product.html?id=${p.id}`);
+      renderWhatsapp(`السلام عليكم، أريد الاستفسار عن: ${p.name} (${[option.label, selectedAge].filter(Boolean).join('، ')})\n${location.origin}/product/${p.id}`);
       buyBarWatcher.disconnect();
       buyBarWatcher.observe(document.querySelector('.detail-actions'));
     }
@@ -636,13 +636,13 @@
     // ==================== البحث ====================
     function goSearch() {
       const q = byId('searchInput').value.trim();
-      if (q) window.location.href = `index.html?search=${encodeURIComponent(q)}`;
+      if (q) window.location.href = `/?search=${encodeURIComponent(q)}`;
     }
     byId('searchBtn').addEventListener('click', goSearch);
     byId('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') goSearch(); });
 
     function showProduct() {
-      const id = parseInt(new URLSearchParams(location.search).get('id'));
+      const id = parseInt(location.pathname.split('/')[2]);
       const previousColor = currentProduct ? currentOption().name : null;
       currentProduct = findProduct(id) || null;
       if (!currentProduct) { renderNotFound(); renderRelated(); return; }

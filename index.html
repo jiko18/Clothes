@@ -1168,7 +1168,7 @@
       .cart-item img { width: 65px; height: 65px; }
     }
   </style>
-  <link rel="stylesheet" href="store.css">
+  <link rel="stylesheet" href="/store.css">
 </head>
 <body>
 
@@ -1293,7 +1293,7 @@
 
   <footer class="footer" id="siteFooter"></footer>
 
-  <script src="store.js"></script>
+  <script src="/store.js"></script>
   <script>
     // الأجزاء المشتركة (السلة، الطلب، المفضلة، الفوتر...) موجودة في store.js
 
@@ -1315,7 +1315,7 @@
             <span class="slide-category">${esc(p.categoryLabel)}</span>
             <h2>${esc(p.name)}</h2>
             <div class="slide-price">${money(p.price)}${p.oldPrice > p.price ? `<span class="old">${money(p.oldPrice)}</span>` : ''}</div>
-            <a href="product.html?id=${p.id}" class="slide-btn">تسوق الآن <i class="fa-solid fa-arrow-left"></i></a>
+            <a href="/product/${p.id}" class="slide-btn">تسوق الآن <i class="fa-solid fa-arrow-left"></i></a>
           </div>
         </div>`).join('');
       byId('sliderDots').innerHTML = totalSlides > 1 ? featured.map((_, i) =>
@@ -1380,6 +1380,8 @@
     document.querySelectorAll('.category-card').forEach(card => card.addEventListener('click', () => setView('category', card.dataset.category)));
     document.querySelectorAll('.gender-card').forEach(card => card.addEventListener('click', () => setView('category', card.dataset.gender)));
     byId('wishlistToggle').addEventListener('click', (e) => { e.preventDefault(); setView('favorites'); });
+    // روابط الأقسام في أسفل الصفحة: نعرض كل المنتجات أولاً حتى يكون القسم ظاهراً
+    document.addEventListener('click', (e) => { if (e.target.closest('a[href^="/#"]')) setView('category', 'all', false); });
 
     function performSearch() {
       const query = byId('searchInput').value.trim();
