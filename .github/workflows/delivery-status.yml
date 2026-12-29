@@ -1,0 +1,15 @@
+# كل نصف ساعة: يطلب من الموقع تحديث حالات الطلبات من Ecotrack وإرسال رسائل تيليجرام
+name: Delivery status
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask the store to update
+        continue-on-error: true
+        run: curl -fsS --retry 2 --retry-delay 10 --max-time 60 https://novastore-rose.vercel.app/api/cron/shipping

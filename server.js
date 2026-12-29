@@ -282,7 +282,7 @@ async function sanitizeStaleOldRefs() {
 // ============================================================
 // تجهيز الجداول يتطلب مئات الأوامر، لذلك يُنفَّذ مرة واحدة لكل إصدار وليس عند كل تشغيل.
 // ⚠️ ارفع هذا الرقم كلما أضفت جدولاً أو عموداً جديداً في initDB
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 async function runBatch(statements) {
   if (statements.length) await db.batch(statements, 'write');
@@ -476,6 +476,7 @@ async function initDB() {
       shipping_status TEXT,
       shipping_raw TEXT,
       shipping_checked_at TEXT,
+      shipping_notified TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL
@@ -665,13 +666,18 @@ async function initDB() {
     ['product_color_images', 'pose', 'TEXT'],
     ['orders', 'client_ref', 'TEXT'],
     ['orders', 'shipping_raw', 'TEXT'],
-    ['orders', 'shipping_checked_at', 'TEXT']
+    ['orders', 'shipping_checked_at', 'TEXT'],
+    ['orders', 'shipping_notified', 'TEXT']
   ];
   for (const [table, column, type] of newColumns) {
     try {
       const cols = await db.execute(`PRAGMA table_info(${table})`);
       if (cols.rows.some(c => c.name === column)) continue;
-      await db.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      await runBatch([
+        `ALTER TABLE ${table} ADD COLUMN ${column} ${type}`,
+        // الطلبات التي وصلت أو رجعت قبل هذه الميزة لا نرسل عنها رسائل متأخرة
+        ...(column === 'shipping_notified' ? ['UPDATE orders SET shipping_notified = shipping_status'] : [])
+      ]);
       console.log(`✅ Added ${column} column to ${table}`);
     } catch (e) { schemaOk = false; console.error(`${table}.${column} migration error:`, e.message); }
   }
@@ -1101,7 +1107,7 @@ async function sendTelegramMessage(text, options = {}) {
     }
 
     console.log(`📊 Telegram result: ${successCount} succeeded, ${failCount} failed`);
-    return failCount === 0;
+    return options.anyChat ? successCount > 0 : failCount === 0;
   } catch (e) {
     console.error('❌ Telegram exception:', e.message);
     return false;
@@ -1304,7 +1310,7 @@ async function restoreBackup(rawData, parts, user, label) {
     insert('orders', missing.map(o => {
       const id = usedIds.has(o.id) ? nextId++ : o.id;
       orderIds.set(o.id, id);
-      return { ...o, id, customer_id: customerIds.get(customerPhones.get(o.customer_id) || o.phone1) ?? null };
+      return { ...o, id, shipping_notified: o.shipping_status, customer_id: customerIds.get(customerPhones.get(o.customer_id) || o.phone1) ?? null };
     }));
     insert('order_items', from.order_items.filter(i => orderIds.has(i.order_id)).map(i => {
       const productId = productIds.get(i.product_id) ?? null;
@@ -1534,8 +1540,13 @@ app.post('/api/telegram/test', authMiddleware, adminMiddleware, async (req, res)
       return res.status(400).json({ error: 'لا توجد أي معرفات دردشة (Chat IDs) — أضف معرفاً أساسياً على الأقل' });
     }
 
-    const ok = await sendTelegramMessage(
-      '🧪 <b>رسالة تجريبية</b>\n\nإذا وصلتك هذه الرسالة، فإن إعدادات البوت تعمل بنجاح ✓'
+    const ok = await sendTelegramMessage(req.body?.kind === 'delivered'
+      // نفس الرسالة التي تصل عند التسليم الحقيقي، بطلب وهمي لا يُسجَّل في المتجر
+      ? '🧪 <b>تجربة: هكذا ستصلك رسالة التسليم (الطلب غير حقيقي)</b>\n\n' + parcelNews({
+        id: 0, first_name: 'زبون', last_name: 'تجريبي', phone1: '0550000000', wilaya: 'الجزائر', municipality: 'باب الزوار',
+        tracking_number: 'TEST-0000', subtotal: 7200, shipping_status: 'delivered'
+      })
+      : '🧪 <b>رسالة تجريبية</b>\n\nإذا وصلتك هذه الرسالة، فإن إعدادات البوت تعمل بنجاح ✓'
     );
 
     if (!ok) {
@@ -2466,7 +2477,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
 
       // ✅ تحديث واحد فقط: رقم التتبع + حالة الشحن + تحويل حالة الطلب إلى "قيد التوصيل"
       await db.execute({
-        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', shipping_raw = NULL, shipping_checked_at = NULL, status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
+        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', shipping_raw = NULL, shipping_checked_at = NULL, shipping_notified = NULL, status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
         args: [trackingNum, o.id]
       });
 
@@ -2518,63 +2529,130 @@ function deliveryTime(value, orderCreatedAt) {
   return new Date(ok ? t : Date.now()).toISOString().slice(0, 19).replace('T', ' ');
 }
 
+async function syncShipping(force) {
+  const result = { configured: true, checked: 0, failed: 0, remaining: 0, delivered: [], returned: [], error: null };
+  const tokenRes = await db.execute("SELECT value FROM settings WHERE key = 'ecotrackToken'");
+  const token = tokenRes.rows[0]?.value;
+  if (!token) return { ...result, configured: false };
+
+  const due = await db.execute({
+    sql: `SELECT id, order_number, tracking_number, shipping_status, subtotal, created_at, COUNT(*) OVER () AS due
+          FROM orders
+          WHERE tracking_number <> '' AND status NOT IN ('delivered', 'cancelled')
+            AND COALESCE(shipping_status, '') NOT IN (${SHIPPING_FINAL.map(() => '?').join(', ')})
+            AND (shipping_checked_at IS NULL OR shipping_checked_at <= datetime('now', ?))
+          ORDER BY shipping_checked_at, id LIMIT ?`,
+    args: [...SHIPPING_FINAL, force ? '-1 minutes' : `-${SYNC_EVERY_MINUTES} minutes`, SYNC_BATCH]
+  });
+  if (!due.rows.length) return result;
+  result.remaining = Number(due.rows[0].due) - due.rows.length;
+  // نحجزها أولاً حتى لا تسأل صفحتان مفتوحتان عن نفس الطرود
+  await db.execute({
+    sql: `UPDATE orders SET shipping_checked_at = datetime('now') WHERE id IN (${due.rows.map(() => '?').join(', ')})`,
+    args: due.rows.map(o => o.id)
+  });
+
+  const shipping = getDzship()({ courier: 'abdelivery', credentials: { token }, timeoutMs: 8000 });
+  await Promise.all(due.rows.map(async (o) => {
+    try {
+      const parcel = readParcel(await shipping.track(o.tracking_number));
+      result.checked++;
+      if (parcel.status === 'delivered') {
+        // الشرط داخل الأمر نفسه: لا يُسجَّل التسليم مرتين ولا نغيّر طلباً ألغاه الأدمن في هذه اللحظة
+        const upd = await db.execute({
+          sql: `UPDATE orders SET status = 'delivered', shipping_status = 'delivered', shipping_raw = ?, updated_at = datetime('now')
+                WHERE id = ? AND tracking_number = ? AND status NOT IN ('delivered', 'cancelled')`,
+          args: [parcel.raw || null, o.id, o.tracking_number]
+        });
+        if (!upd.rowsAffected) return;
+        await db.execute({
+          sql: 'INSERT INTO order_status_history (order_id, status, note, created_at) VALUES (?, ?, ?, ?)',
+          args: [o.id, 'delivered', 'تحديث تلقائي من Ecotrack', deliveryTime(parcel.at, o.created_at)]
+        });
+        await logAction('Ecotrack', 'تسليم تلقائي', `وصل الطلب ${o.order_number} — رقم التتبع: ${o.tracking_number}`);
+        result.delivered.push({ displayId: `ORD-${o.id}`, subtotal: Number(o.subtotal) || 0 });
+      } else {
+        await db.execute({
+          sql: 'UPDATE orders SET shipping_status = ?, shipping_raw = ? WHERE id = ? AND tracking_number = ?',
+          args: [parcel.status, parcel.raw || null, o.id, o.tracking_number]
+        });
+        if (parcel.status === 'returned') result.returned.push({ displayId: `ORD-${o.id}` });
+      }
+    } catch (e) {
+      result.failed++;
+      result.error = e.code === 'rate_limited' ? 'خدمة التتبع مشغولة، ستُعاد المحاولة بعد قليل' : e.message;
+      console.warn(`[Ecotrack] track ORD-${o.id}:`, e.message);
+    }
+  }));
+  return result;
+}
+
+// ==================== رسائل تيليجرام عن الطرود ====================
+const RESTOCK_HINT = 'عندما تستلم القطعة غيّر حالة الطلب إلى "ملغى" حتى ترجع إلى المخزون.';
+const PARCEL_NEWS = {
+  delivered: ['✅', 'تم تسليم الطلب'],
+  return_in_transit: ['↩️', 'الطلب في طريق الرجوع إليك', 'يمكنك الاتصال بالزبون لمعرفة السبب.'],
+  returned: ['📦', 'رجع الطلب إليك', RESTOCK_HINT],
+  cancelled: ['❌', 'ألغت شركة التوصيل الطلب', RESTOCK_HINT],
+  lost: ['⚠️', 'شركة التوصيل سجّلت الطلب مفقوداً', 'اتصل بشركة التوصيل.']
+};
+function parcelNews(o) {
+  const [icon, title, hint] = PARCEL_NEWS[o.shipping_status], amount = (n) => `${(Number(n) || 0).toLocaleString('en-US')} د.ج`;
+  return [
+    `${icon} <b>${title} ORD-${o.id}</b>`,
+    `👤 ${escapeTelegram(o.first_name)} ${escapeTelegram(o.last_name)} — ${escapeTelegram(o.phone1)}`,
+    `📍 ${escapeTelegram(o.wilaya)} — ${escapeTelegram(o.municipality)}`,
+    `🚚 رقم التتبع: ${escapeTelegram(o.tracking_number)}`,
+    o.shipping_status === 'delivered' ? `💰 أُضيف إلى صافي الأرباح: <b>${amount(o.subtotal)}</b>` : `💰 قيمة الطلب دون التوصيل: ${amount(o.subtotal)}`,
+    o.shipping_status !== 'delivered' && o.shipping_raw ? `📝 عند شركة التوصيل: ${escapeTelegram(o.shipping_raw)}` : '',
+    hint ? `👉 ${hint}` : ''
+  ].filter(Boolean).join('\n');
+}
+// كل حالة تُرسل مرة واحدة: نسجّلها على الطلب قبل الإرسال، ونلغي التسجيل إذا فشل حتى تُعاد المحاولة (خلال يومين)
+async function notifyParcels() {
+  const { rows } = await db.execute({
+    sql: `SELECT id, first_name, last_name, phone1, wilaya, municipality, tracking_number, subtotal, shipping_status, shipping_raw FROM orders
+          WHERE shipping_status IN (${Object.keys(PARCEL_NEWS).map(() => '?').join(', ')}) AND tracking_number <> ''
+            AND shipping_notified IS NOT shipping_status AND shipping_checked_at >= datetime('now', '-2 days')
+          ORDER BY id LIMIT 24`,
+    args: Object.keys(PARCEL_NEWS)
+  });
+  if (!rows.length) return;
+  const claims = await db.batch(rows.map(o => ({
+    sql: 'UPDATE orders SET shipping_notified = shipping_status WHERE id = ? AND shipping_status = ? AND shipping_notified IS NOT shipping_status', args: [o.id, o.shipping_status]
+  })), 'write');
+  const news = rows.filter((_, i) => claims[i].rowsAffected);
+  const token = (await db.execute("SELECT value FROM settings WHERE key = 'telegramBotToken'")).rows[0]?.value;
+  if (!token || !(await getTelegramChatIds()).length) return; // البوت غير مفعّل: لا رسائل متراكمة عند تفعيله لاحقاً
+  for (let i = 0; i < news.length; i += 8) { // عدة طلبات في رسالة واحدة: تيليجرام يرفض الرسائل الكثيرة المتتابعة
+    const group = news.slice(i, i + 8);
+    if (await sendTelegramMessage(group.map(parcelNews).join('\n\n━━━━━━━━━━\n\n'), { anyChat: true })) continue;
+    await runBatch(group.map(o => ({ sql: 'UPDATE orders SET shipping_notified = NULL WHERE id = ? AND shipping_notified = ?', args: [o.id, o.shipping_status] })));
+  }
+}
+
+// يعمل ولوحة التحكم مغلقة: يستدعيه GitHub كل نصف ساعة (.github/workflows/delivery-status.yml)، وزيارات المتجر بينها.
+// Vercel يحفظ الرد 10 دقائق، فمهما كثرت الزيارات لا تُسأل شركة التوصيل أكثر من ذلك. والرد لا يكشف شيئاً
+app.get('/api/cron/shipping', async (req, res) => {
+  try {
+    const started = Date.now();
+    let result;
+    do { result = await syncShipping(false); } while (result.remaining && !result.failed && Date.now() - started < 10000);
+    await notifyParcels();
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=600');
+    res.json({ ok: true });
+  } catch (err) {
+    await logError(err, { path: req.path, method: req.method }, 'ecotrack-sync');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(500).json({ ok: false });
+  }
+});
+
 app.post('/api/shipping/sync', authMiddleware, async (req, res) => {
   const force = req.body?.force === true;
-  const result = { configured: true, checked: 0, failed: 0, remaining: 0, delivered: [], returned: [], error: null };
   try {
-    const tokenRes = await db.execute("SELECT value FROM settings WHERE key = 'ecotrackToken'");
-    const token = tokenRes.rows[0]?.value;
-    if (!token) return res.json({ ...result, configured: false });
-
-    const due = await db.execute({
-      sql: `SELECT id, order_number, tracking_number, shipping_status, subtotal, created_at, COUNT(*) OVER () AS due
-            FROM orders
-            WHERE tracking_number <> '' AND status NOT IN ('delivered', 'cancelled')
-              AND COALESCE(shipping_status, '') NOT IN (${SHIPPING_FINAL.map(() => '?').join(', ')})
-              AND (shipping_checked_at IS NULL OR shipping_checked_at <= datetime('now', ?))
-            ORDER BY shipping_checked_at, id LIMIT ?`,
-      args: [...SHIPPING_FINAL, force ? '-1 minutes' : `-${SYNC_EVERY_MINUTES} minutes`, SYNC_BATCH]
-    });
-    if (!due.rows.length) return res.json(result);
-    result.remaining = Number(due.rows[0].due) - due.rows.length;
-    // نحجزها أولاً حتى لا تسأل صفحتان مفتوحتان عن نفس الطرود
-    await db.execute({
-      sql: `UPDATE orders SET shipping_checked_at = datetime('now') WHERE id IN (${due.rows.map(() => '?').join(', ')})`,
-      args: due.rows.map(o => o.id)
-    });
-
-    const shipping = getDzship()({ courier: 'abdelivery', credentials: { token }, timeoutMs: 8000 });
-    await Promise.all(due.rows.map(async (o) => {
-      try {
-        const parcel = readParcel(await shipping.track(o.tracking_number));
-        result.checked++;
-        if (parcel.status === 'delivered') {
-          // الشرط داخل الأمر نفسه: لا يُسجَّل التسليم مرتين ولا نغيّر طلباً ألغاه الأدمن في هذه اللحظة
-          const upd = await db.execute({
-            sql: `UPDATE orders SET status = 'delivered', shipping_status = 'delivered', shipping_raw = ?, updated_at = datetime('now')
-                  WHERE id = ? AND tracking_number = ? AND status NOT IN ('delivered', 'cancelled')`,
-            args: [parcel.raw || null, o.id, o.tracking_number]
-          });
-          if (!upd.rowsAffected) return;
-          await db.execute({
-            sql: 'INSERT INTO order_status_history (order_id, status, note, created_at) VALUES (?, ?, ?, ?)',
-            args: [o.id, 'delivered', 'تحديث تلقائي من Ecotrack', deliveryTime(parcel.at, o.created_at)]
-          });
-          await logAction('Ecotrack', 'تسليم تلقائي', `وصل الطلب ${o.order_number} — رقم التتبع: ${o.tracking_number}`);
-          result.delivered.push({ displayId: `ORD-${o.id}`, subtotal: Number(o.subtotal) || 0 });
-        } else {
-          await db.execute({
-            sql: 'UPDATE orders SET shipping_status = ?, shipping_raw = ? WHERE id = ? AND tracking_number = ?',
-            args: [parcel.status, parcel.raw || null, o.id, o.tracking_number]
-          });
-          if (parcel.status === 'returned') result.returned.push({ displayId: `ORD-${o.id}` });
-        }
-      } catch (e) {
-        result.failed++;
-        result.error = e.code === 'rate_limited' ? 'خدمة التتبع مشغولة، ستُعاد المحاولة بعد قليل' : e.message;
-        console.warn(`[Ecotrack] track ORD-${o.id}:`, e.message);
-      }
-    }));
+    const result = await syncShipping(force);
+    await notifyParcels();
     if (force && result.failed) await logError(new Error(result.error), req, 'ecotrack-sync', { failed: result.failed });
     res.json(result);
   } catch (err) {

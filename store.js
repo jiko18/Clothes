@@ -939,3 +939,5 @@ async function loadStore(render) {
 function loadErrorHtml() {
   return `<div class="page-note"><i class="fa-solid fa-wifi"></i><p>تعذّر تحميل المنتجات. تحقق من اتصال الإنترنت.</p><button class="note-btn" onclick="location.reload()">إعادة المحاولة</button></div>`;
 }
+// زيارة المتجر تذكّر السيرفر بتحديث حالات التوصيل (الرد محفوظ 10 دقائق، فلا يتكرر العمل)
+setTimeout(() => fetch('/api/cron/shipping').catch(() => {}), 5000);

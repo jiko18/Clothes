@@ -847,7 +847,8 @@
             <div class="panel-body">
               <div style="font-size:0.85rem; line-height:1.9; color:var(--text); margin-bottom:20px; padding:16px; background:linear-gradient(135deg, rgba(0,136,204,.08), rgba(108,92,231,.08)); border-radius:12px; border-right:4px solid #0088cc;">
                 <b style="color:#0088cc; font-size:0.95rem;"><i class="fa-brands fa-telegram"></i> كيف يعمل هذا؟</b><br>
-                عند كل طلب جديد يقوم به أي زبون، سيصلك <b>إشعار فوري</b> على تيليجرام يحتوي على جميع تفاصيل الطلب.
+                عند كل طلب جديد يقوم به أي زبون، سيصلك <b>إشعار فوري</b> على تيليجرام يحتوي على جميع تفاصيل الطلب.<br>
+                وعندما تسجّل شركة التوصيل في Ecotrack أن الطلب <b>سُلّم</b> أو <b>أُلغي</b> أو <b>رجع</b>، تصلك رسالة بذلك أيضاً، حتى ولوحة التحكم مغلقة.
               </div>
               <div class="form-grid">
                 <div class="fg">
@@ -875,6 +876,7 @@
               <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
                 <button class="btn btn-primary" onclick="saveTelegramSettings()"><i class="fa-solid fa-check"></i> حفظ الإعدادات</button>
                 <button class="btn btn-success" onclick="testTelegramConnection()"><i class="fa-solid fa-paper-plane"></i> إرسال رسالة تجريبية</button>
+                <button class="btn btn-success" onclick="testTelegramConnection('delivered')"><i class="fa-solid fa-truck"></i> تجربة رسالة التسليم</button>
                 <button class="btn btn-outline" onclick="openTelegramHelp()"><i class="fa-solid fa-circle-question"></i> كيف أحصل على التوكن والآيدي؟</button>
               </div>
             </div>
@@ -3351,13 +3353,13 @@
         showToast(`تم حفظ إعدادات تيليجرام ✓ — إجمالي ${total} دردشة`, 'success');
       }
     }
-    async function testTelegramConnection() {
+    async function testTelegramConnection(kind = '') {
       const form = telegramForm();
       if (!form.telegramBotToken || !form.telegramChatId) { showToast('يرجى إدخال Bot Token و Chat ID الأساسي أولاً', 'error'); return; }
       if (!await persistSettings(form)) return;
       showLoading(true);
       try {
-        const result = await apiJSON('/api/telegram/test', { method: 'POST' });
+        const result = await apiJSON('/api/telegram/test', { method: 'POST', body: JSON.stringify({ kind }) });
         const total = result?.chatCount || 1;
         showToast(`✓ تم إرسال الرسالة التجريبية إلى ${total} دردشة — راجع تيليجرام`, 'success');
       } catch (err) {
