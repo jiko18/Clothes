@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const { createClient } = require('@libsql/client');
 const cloudinary = require('cloudinary').v2;
 const bcrypt = require('bcryptjs');
@@ -32,12 +33,101 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // 🔒 الملفات العامة فقط. لا تستعمل express.static على مجلد المشروع:
 // فهو يحتوي env (مفاتيح قاعدة البيانات وCloudinary) وserver.js
 // Vercel يحتفظ بنسخة من الصفحات قرب الزائر ويمسحها عند كل نشر جديد؛ المتصفح يتحقق دائماً من آخر نسخة
+// ============================================================
+// 1.b) الصفحات: العنوان والوصف والصورة التي تظهر في جوجل وعند مشاركة الرابط
+// ============================================================
 const PAGE_CACHE = 'public, max-age=0, must-revalidate, s-maxage=86400';
-const sendPage = name => (req, res) => res.sendFile(path.join(__dirname, name), { headers: { 'Cache-Control': PAGE_CACHE } });
+// صفحة المنتج فيها اسمه وسعره، فتتجدد نسختها كل 5 دقائق
+const PRODUCT_CACHE = 'public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400';
+const PAGE_IMAGE = /(res\.cloudinary\.com\/[^/]+\/image\/upload\/)(v\d+\/)/;
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const readPage = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
+function siteOrigin(req) {
+  const host = String(req.get('host') || '');
+  return /^[\w.-]+(:\d+)?$/.test(host) ? `${req.protocol}://${host}` : '';
+}
+function fillHead(html, { title, description, url, image, wide, extra = '' }) {
+  const meta = (property, content) => content ? `\n  <meta property="${property}" content="${escapeHtml(content)}">` : '';
+  const set = (pattern, text) => { html = html.replace(pattern, (_, before, after) => before + escapeHtml(text) + after); };
+  if (title) { set(/(<title>)[^<]*(<\/title>)/, title); set(/(<meta property="og:title" content=")[^"]*(">)/, title); }
+  if (description) { set(/(<meta name="description" content=")[^"]*(">)/, description); set(/(<meta property="og:description" content=")[^"]*(">)/, description); }
+  const tags = `  <link rel="canonical" href="${escapeHtml(url)}">` + meta('og:url', url) + meta('og:image', image)
+    + (wide ? meta('og:image:width', '1200') + meta('og:image:height', '630') : '')
+    + `\n  <meta name="twitter:card" content="${wide ? 'summary_large_image' : 'summary'}">${extra}\n`;
+  return html.replace('</head>', () => `${tags}</head>`);
+}
+
+function sendHome(req, res) {
+  const origin = siteOrigin(req);
+  res.setHeader('Cache-Control', PAGE_CACHE);
+  res.type('html').send(fillHead(readPage('index.html'), { url: `${origin}/`, image: `${origin}/api/image/logo` }));
+}
+
+// يُقرأ المنتج قبل إرسال الصفحة. إذا تأخرت قاعدة البيانات نرسل الصفحة العادية بدل أن ينتظر الزبون
+async function readSharedProduct(id) {
+  await ensureDB();
+  const [list, settings] = await Promise.all([loadProducts('id = ? AND is_active = 1', [id]), readSettings(true)]);
+  return { product: list[0] || null, storeName: settings.storeName || 'NOVA STORE' };
+}
+app.get('/product/:id(\\d+)', async (req, res) => {
+  const html = readPage('product.html');
+  let timer;
+  try {
+    const { product: p, storeName } = await Promise.race([
+      readSharedProduct(Number(req.params.id)),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 3000); })
+    ]);
+    if (!p) { // نفد أو حُذف: الصفحة تقول ذلك للزبون، وجوجل يزيلها من نتائجه
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.status(404).type('html').send(html);
+    }
+    const url = `${siteOrigin(req)}/product/${p.id}`;
+    // المنتج العادي صوره في ألوانه، والطقم صوره في أطقمه
+    const images = [...new Set((p.isSet ? p.combos : p.colors).flatMap(c => c.images || []))].filter(u => /^https?:\/\//.test(u) && !isVideoUrl(u));
+    const wide = PAGE_IMAGE.test(images[0] || '');
+    const price = Number(p.price) || 0;
+    const description = [
+      `${p.name} بسعر ${price.toLocaleString('en-US')} د.ج`,
+      cleanText(p.description, 160), p.ages.length ? `الأعمار: ${p.ages.join('، ')}` : '',
+      'الدفع عند الاستلام، والتوصيل إلى المنزل أو الوكالة'
+    ].filter(Boolean).join('. ') + '.';
+    const data = {
+      '@context': 'https://schema.org', '@type': 'Product', name: p.name, description, image: images.slice(0, 6), url,
+      offers: { '@type': 'Offer', url, price, priceCurrency: 'DZD', availability: 'https://schema.org/InStock' }
+    };
+    res.setHeader('Cache-Control', PRODUCT_CACHE);
+    res.type('html').send(fillHead(html, {
+      title: `${p.name} | ${storeName}`, description, url, wide,
+      // صورة عريضة كما تطلبها فيسبوك وواتساب، والقطعة كاملة بداخلها
+      image: wide ? images[0].replace(PAGE_IMAGE, '$1f_jpg,q_auto,c_pad,b_auto,w_1200,h_630/$2') : images[0],
+      extra: `\n  <script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
+    }));
+  } catch (err) {
+    console.warn('product page:', err.message);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(html);
+  } finally { clearTimeout(timer); }
+});
+
+app.get('/robots.txt', (req, res) => {
+  res.setHeader('Cache-Control', PAGE_CACHE);
+  res.type('text/plain').send(`User-agent: *\nAllow: /\n\nSitemap: ${siteOrigin(req)}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', async (req, res) => {
+  try {
+    await ensureDB();
+    const origin = siteOrigin(req);
+    const rows = (await db.execute('SELECT id, updated_at FROM products WHERE is_active = 1 ORDER BY id DESC')).rows;
+    const line = (loc, date) => `  <url><loc>${escapeHtml(origin + loc)}</loc>${date ? `<lastmod>${date}</lastmod>` : ''}</url>`;
+    const day = (value) => /^\d{4}-\d{2}-\d{2}/.exec(String(value || ''))?.[0];
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate, s-maxage=3600');
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[line('/'), ...rows.map(r => line(`/product/${r.id}`, day(r.updated_at)))].join('\n')}\n</urlset>\n`);
+  } catch (err) { res.status(503).type('text/plain').send('Unavailable'); }
+});
 
 // روابط نظيفة: / و /product/33 و /admin
-app.get('/admin', sendPage('admin.html'));
-app.get('/product/:id(\\d+)', sendPage('product.html'));
+app.get('/', sendHome);
+app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'admin.html'), { headers: { 'Cache-Control': PAGE_CACHE } }));
 // الروابط القديمة (التي أُرسلت للزبائن أو حُفظت) تتحول إلى الجديدة مع بقاء باقي العنوان كما هو
 app.get(['/index.html', '/product.html', '/admin.html', '/product'], (req, res) => {
   const page = req.path.toLowerCase().replace(/^\/|\.html|\/$/g, '');
@@ -1762,8 +1852,37 @@ async function findOrderByClientRef(ref) {
   return o ? { success: true, orderId: o.order_number, displayId: `ORD-${o.id}`, id: o.id, total: o.total } : null;
 }
 
+// حماية من الطلبات الوهمية: حدّ لكل رقم هاتف في اليوم، وحدّ لكل اتصال بالإنترنت في الساعة.
+// حدّ الاتصال أوسع لأن زبائن كثيرين على شبكة الهاتف نفسها قد يظهرون بعنوان واحد
+const ORDERS_PER_PHONE = Number(process.env.ORDERS_PER_PHONE) || 4;
+const ORDERS_PER_DEVICE = Number(process.env.ORDERS_PER_DEVICE) || 15;
+class OrderLimitError extends Error {}
+// يعيد رقم المحاولة لحذفها إذا لم يكتمل الطلب. الشرط داخل INSERT نفسه حتى لا تتجاوزه طلبات أُرسلت في اللحظة نفسها
+async function noteOrderAttempt(req, phone) {
+  const ip = String(req.ip || '').replace(/^::ffff:/, '');
+  const network = ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip; // IPv6: الجهاز الواحد يملك عناوين كثيرة
+  const device = crypto.createHmac('sha256', String(process.env.TURSO_AUTH_TOKEN || 'nova')).update(network).digest('hex').slice(0, 24);
+  let result;
+  try {
+    result = await db.batch([
+      `CREATE TABLE IF NOT EXISTS order_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, phone TEXT NOT NULL, device TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      "DELETE FROM order_attempts WHERE created_at < datetime('now', '-1 day')",
+      {
+        sql: `INSERT INTO order_attempts (phone, device) SELECT ?, ?
+              WHERE (SELECT COUNT(*) FROM order_attempts WHERE phone = ?) < ?
+                AND (SELECT COUNT(*) FROM order_attempts WHERE device = ? AND created_at >= datetime('now', '-1 hour')) < ?`,
+        args: [phone, device, phone, ORDERS_PER_PHONE, device, ORDERS_PER_DEVICE]
+      }
+    ], 'write');
+  } catch (err) { console.error('order limit:', err.message); return null; } // عطل في العدّاد لا يمنع الزبائن من الطلب
+  if (!result[2].rowsAffected) throw new OrderLimitError('وصلتنا طلبات كثيرة منك في وقت قصير. إذا أردت طلباً آخر، اتصل بنا أو راسلنا على واتساب.');
+  return Number(result[2].lastInsertRowid);
+}
+
 app.post('/api/orders', async (req, res) => {
-  let reserved = new Map();
+  let reserved = new Map(), attemptId = null;
   const body = req.body || {};
   const clientRef = cleanText(body.clientRef, 80) || null;
   try {
@@ -1812,6 +1931,8 @@ app.post('/api/orders', async (req, res) => {
     const total = subtotal + finalDeliveryCost;
     const orderNumber = `ORD-${Date.now()}-${crypto.randomInt(100, 1000)}`;
 
+    attemptId = await noteOrderAttempt(req, phone1);
+
     // ✅ حجز القطع من المخزون قبل تسجيل الطلب
     reserved = await reserveStock(preparedItems.map(pi => ({ productId: pi.product_id, qty: pi.quantity })), { onlyVisible: true });
 
@@ -1845,6 +1966,7 @@ app.post('/api/orders', async (req, res) => {
       { sql: `INSERT INTO order_status_history (order_id, status, note) VALUES (${orderSql}, 'pending', 'تم إنشاء الطلب')`, args: [orderNumber] }
     ]);
     reserved = new Map(); // الطلب سُجّل: القطع أصبحت مرتبطة به
+    attemptId = null;
     const orderId = Number((await db.execute({ sql: 'SELECT id FROM orders WHERE order_number = ?', args: [orderNumber] })).rows[0].id);
     const displayId = `ORD-${orderId}`;
 
@@ -1879,6 +2001,8 @@ app.post('/api/orders', async (req, res) => {
 
     res.json({ success: true, orderId: orderNumber, displayId, id: orderId, total });
   } catch (err) {
+    if (err instanceof OrderLimitError) return res.status(429).json({ error: err.message, code: 'TOO_MANY_ORDERS' });
+    if (attemptId) await db.execute({ sql: 'DELETE FROM order_attempts WHERE id = ?', args: [attemptId] }).catch(() => {});
     if (err instanceof StockError) return res.status(409).json({ error: err.message, code: err.code, productId: err.productId });
     for (const [productId, qty] of reserved) await returnStock(productId, qty).catch(() => {});
     // ضغطتان في نفس اللحظة: الثانية تصطدم بـ client_ref فنعيد الطلب الأول
@@ -2379,6 +2503,7 @@ app.get('/api/image/:name', async (req, res) => {
       try { const data = JSON.parse(value); value = (key === 'categoryCards' ? data[sub] : data)?.image; } catch (_) { value = ''; }
     }
     const match = STORED_IMAGE.exec(value || '');
+    if (!match && key === 'logo' && /^https:\/\//.test(value)) { res.setHeader('Cache-Control', 'no-cache'); return res.redirect(302, value); }
     if (!match) return res.status(404).end();
     res.setHeader('Content-Type', match[1]);
     // الرابط يتغير عندما تتغير الصورة، فيمكن حفظها دائماً
@@ -2872,7 +2997,7 @@ app.delete('/api/backups/:id', authMiddleware, adminMiddleware, async (req, res)
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'API endpoint not found' });
   if (req.path.includes('.')) return res.status(404).send('File not found');
-  res.sendFile(path.join(__dirname, 'index.html'), { headers: { 'Cache-Control': PAGE_CACHE } });
+  sendHome(req, res);
 });
 
 // ============================================================

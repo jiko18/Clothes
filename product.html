@@ -464,6 +464,7 @@
     function renderNotFound() {
       buyBarWatcher.disconnect();
       toggleBuyBar(false);
+      document.body.classList.remove('at-actions');
       byId('breadcrumbProduct').textContent = 'منتج غير متوفر';
       byId('productDetailGrid').innerHTML = `<div class="page-note"><i class="fa-solid fa-box-open"></i>
         <p>هذا المنتج نفد أو لم يعد موجوداً.</p><a class="note-btn" href="/#productsSection">تصفح منتجات أخرى</a></div>`;
@@ -507,8 +508,8 @@
           </div>` : ''}
 
           ${p.ages.length ? `<div class="detail-section">
-            <div class="detail-section-label"><span><i class="fa-solid fa-child"></i> العمر</span><span class="selected-value">${esc(selectedAge)}</span></div>
-            <div class="detail-ages">${p.ages.map((a, i) => option.ages.includes(a)
+            <div class="detail-section-label"><span><i class="fa-solid fa-child"></i> العمر</span><span class="selected-value">${esc(selectedAge || (option.ages.length ? 'اختر العمر' : ''))}</span></div>
+            <div class="detail-ages" id="detailAges">${p.ages.map((a, i) => option.ages.includes(a)
               ? `<button type="button" class="detail-age ${a === selectedAge ? 'active' : ''}" onclick="selectAge(${i})">${esc(a)}</button>`
               : `<button type="button" class="detail-age unavailable" disabled><span>${esc(a)}</span><small>غير متوفر حالياً</small></button>`).join('')}</div>
           </div>` : ''}
@@ -541,7 +542,10 @@
       buyBarWatcher.observe(document.querySelector('.detail-actions'));
     }
     // على الهاتف: شريط الطلب يظهر أسفل الشاشة ما دام زر "اطلب الآن" الأصلي خارجها
-    const buyBarWatcher = new IntersectionObserver(([entry]) => toggleBuyBar(!entry.isIntersecting));
+    const buyBarWatcher = new IntersectionObserver(([entry]) => {
+      toggleBuyBar(!entry.isIntersecting);
+      document.body.classList.toggle('at-actions', entry.isIntersecting); // زرا واتساب والصعود لا يغطيان أزرار الشراء
+    });
     function toggleBuyBar(show) {
       byId('buyBar').classList.toggle('show', show);
       document.body.classList.toggle('buying', show);
@@ -557,7 +561,7 @@
     function selectColor(index) {
       if (index === selectedColor) return;
       selectedColor = index; selectedImage = 0;
-      if (!currentOption().ages.includes(selectedAge)) selectedAge = currentOption().ages[0] || '';
+      selectedAge = keepAge(currentOption(), selectedAge);
       renderProductDetail();
     }
     function selectAge(index) {
@@ -570,14 +574,22 @@
       byId('detailTotalFormula').textContent = `${selectedQty} × ${money(currentProduct.price)}`;
       byId('detailTotalPrice').textContent = money(currentProduct.price * selectedQty);
       byId('buyBarPrice').textContent = money(currentProduct.price * selectedQty);
-      byId('buyBarChoice').textContent = [currentOption().label, selectedAge, selectedQty > 1 ? `${selectedQty} قطع` : ''].filter(Boolean).join(' · ');
+      byId('buyBarChoice').textContent = [currentOption().label, selectedAge || (currentOption().ages.length ? 'اختر العمر' : ''), selectedQty > 1 ? `${selectedQty} قطع` : ''].filter(Boolean).join(' · ');
+    }
+    function ageChosen() {
+      if (!ageMissing(currentOption(), selectedAge)) return true;
+      askForAge(byId('detailAges'));
+      showToast(ASK_AGE, 'info');
+      return false;
     }
     function addCurrentToCart() {
+      if (!ageChosen()) return;
       addToCart(currentProduct, selectedColor, selectedAge, selectedQty);
       showToast('تمت إضافة المنتج إلى السلة ✓');
     }
     // "اطلب الآن" يطلب هذا المنتج وحده، ولا يضيف شيئاً إلى السلة
     function orderNow() {
+      if (!ageChosen()) return;
       openCheckout({ productId: currentProduct.id, colorIndex: selectedColor, colorName: currentOption().name, age: selectedAge, qty: selectedQty, price: currentProduct.price });
     }
 
@@ -648,8 +660,8 @@
       if (!currentProduct) { renderNotFound(); renderRelated(); return; }
       selectedColor = Math.max(0, currentProduct.colors.findIndex(c => c.name === previousColor));
       selectedImage = 0;
-      if (!selectedAge || !currentOption().ages.includes(selectedAge)) selectedAge = currentOption().ages[0] || '';
-      document.title = `${settings.storeName} | ${currentProduct.name}`;
+      selectedAge = keepAge(currentOption(), selectedAge);
+      document.title = `${currentProduct.name} | ${settings.storeName}`;
       renderProductDetail();
       renderRelated();
     }

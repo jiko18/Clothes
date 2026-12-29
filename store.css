@@ -30,6 +30,11 @@ html[data-theme="dark"] .age-tag:disabled { background: transparent; color: #5c5
   .product-actions { opacity: 1; transform: translateX(-50%); }
 }
 
+/* تنبيه: لم يختر الزبون العمر بعد */
+.age-tags.ask > button:not(:disabled), .detail-ages.ask > button:not(:disabled) { border-color: var(--primary-dark); animation: ask-age 0.45s ease 2; }
+@keyframes ask-age { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .ask > button { animation: none !important; } }
+
 /* السلة والتعديل */
 .cart-item > video, .cart-item > .media-empty { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
 .variant-tag { display: inline-flex; align-items: center; gap: 5px; }
@@ -104,6 +109,12 @@ html[data-theme="dark"] .checkout-footer { background: var(--bg-white); }
   .buy-bar .buy-bar-cart { width: 48px; padding: 0; background: transparent; color: var(--primary-dark); border: 2px solid var(--primary-dark); font-size: 1.05rem; }
   body.buying .whatsapp-float { bottom: 84px; }
   body.buying .back-to-top { bottom: 150px; }
+  /* رسائل التنبيه فوق شريط الطلب وليس عليه */
+  .toast { width: max-content; max-width: calc(100vw - 40px); }
+  body.buying .toast { bottom: 92px; }
+  body.at-actions .whatsapp-float, body.at-actions .back-to-top { opacity: 0; visibility: hidden; pointer-events: none; }
+  /* أقل من 16px يجعل الآيفون يكبّر الشاشة عند الكتابة */
+  .search-bar input, .form-group input, .form-group select, .form-group textarea { font-size: 16px !important; }
 
   /* المنتجات أقرب إلى أعلى الصفحة */
   .product-slider { margin: 16px auto; padding: 0 16px; }

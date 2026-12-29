@@ -231,9 +231,14 @@ const CATEGORY_KEYS = ['winter', 'summer', 'shoes', 'accessories', 'babies'];
 function hasProducts(filter) { return products.some(p => matchesFilter(p, filter)); }
 
 // ==================== بطاقة المنتج ====================
+// الزبون يختار عمر طفله بنفسه. نختار بدلاً منه فقط عندما لا يوجد إلا عمر واحد
+function keepAge(option, age) { return option.ages.includes(age) ? age : option.ages.length === 1 ? option.ages[0] : ''; }
+function ageMissing(option, age) { return option.ages.length > 0 && !option.ages.includes(age); }
+const ASK_AGE = 'اختر عمر طفلك أولاً';
+
 const cardChoice = {}; // ما اختاره الزبون على كل بطاقة: { [productId]: { color, age } }
 function choiceOf(p) {
-  if (!cardChoice[p.id]) cardChoice[p.id] = { color: 0, age: p.colors[0].ages[0] || '' };
+  if (!cardChoice[p.id]) cardChoice[p.id] = { color: 0, age: keepAge(p.colors[0], '') };
   return cardChoice[p.id];
 }
 function cardOptionsHtml(p) {
@@ -272,7 +277,7 @@ function refreshCard(p) {
 function pickCardColor(id, index) {
   const p = findProduct(id), pick = choiceOf(p);
   pick.color = index;
-  if (!p.colors[index].ages.includes(pick.age)) pick.age = p.colors[index].ages[0] || '';
+  pick.age = keepAge(p.colors[index], pick.age);
   refreshCard(p);
 }
 function pickCardAge(id, index) {
@@ -280,11 +285,23 @@ function pickCardAge(id, index) {
   pick.age = p.colors[pick.color].ages[index];
   refreshCard(p);
 }
+// يلفت النظر إلى أزرار العمر ويُظهرها إذا كانت خارج الشاشة
+function askForAge(box) {
+  const r = box.getBoundingClientRect();
+  if (r.top < 130 || r.bottom > window.innerHeight - 100) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  box.classList.remove('ask');
+  void box.offsetWidth; // يعيد الحركة إذا ضغط مرة ثانية
+  box.classList.add('ask');
+}
 function viewProduct(id) { window.location.href = `/product/${id}`; }
 function addCardToCart(id) {
   const p = findProduct(id);
   if (!p) return;
   const pick = choiceOf(p);
+  if (ageMissing(p.colors[pick.color], pick.age)) {
+    document.querySelectorAll(`.product-card[data-id="${id}"] .age-tags`).forEach(askForAge);
+    return showToast(ASK_AGE, 'info');
+  }
   addToCart(p, pick.color, pick.age, 1);
   openCart();
 }
@@ -533,7 +550,7 @@ function renderEditModal() {
 function pickEditColor(index) {
   const p = findProduct(cart.find(it => it.itemId === editing.itemId).productId);
   editing.color = index;
-  if (!p.colors[index].ages.includes(editing.age)) editing.age = p.colors[index].ages[0] || '';
+  editing.age = keepAge(p.colors[index], editing.age);
   renderEditModal();
 }
 function pickEditAge(index) {
@@ -542,6 +559,7 @@ function pickEditAge(index) {
 }
 function saveEdit() {
   const item = cart.find(it => it.itemId === editing.itemId);
+  if (ageMissing(findProduct(item.productId).colors[editing.color], editing.age)) { askForAge(byId('editModalAges')); return showToast(ASK_AGE, 'info'); }
   const same = cart.find(it => it !== item && it.productId === item.productId && it.colorIndex === editing.color && it.age === editing.age);
   if (same) { same.qty += item.qty; cart = cart.filter(it => it !== item); }
   else { item.colorIndex = editing.color; item.colorName = findProduct(item.productId).colors[editing.color].name; item.age = editing.age; }
