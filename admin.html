@@ -916,7 +916,7 @@
           <div class="panel tab-panel" id="tab-backup">
             <div class="panel-header"><h3><i class="fa-solid fa-database"></i> النسخ الاحتياطي</h3></div>
             <div class="panel-body">
-              <p style="color:var(--text-gray); margin-bottom:16px; font-size:0.9rem;">نزّل المنتجات والطلبات والإعدادات وأسعار التوصيل في ملف واحد على جهازك. المفاتيح السرية (تيليجرام وEcotrack) لا تدخل في الملف.</p>
+              <p style="color:var(--text-gray); margin-bottom:16px; font-size:0.9rem;">نزّل المنتجات والطلبات والإعدادات وأسعار التوصيل في ملف واحد على جهازك. يمكنك إرجاع المتجر منه من صفحة "النسخ الاحتياطية". المفاتيح السرية (تيليجرام وEcotrack) لا تدخل في الملف.</p>
               <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
                 <button class="btn btn-primary" onclick="exportData()"><i class="fa-solid fa-download"></i> تصدير البيانات</button>
               </div>
@@ -993,9 +993,15 @@
           <div class="panel">
             <div class="panel-header">
               <h3><i class="fa-solid fa-database"></i> النسخ الاحتياطية</h3>
-              <button class="btn btn-primary" onclick="createBackupManual()"><i class="fa-solid fa-plus"></i> إنشاء نسخة جديدة الآن</button>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-primary" onclick="createBackupManual()"><i class="fa-solid fa-plus"></i> إنشاء نسخة جديدة الآن</button>
+                <button class="btn btn-secondary" onclick="exportData()"><i class="fa-solid fa-download"></i> تنزيل نسخة على جهازي</button>
+                <button class="btn btn-secondary" onclick="document.getElementById('backupFile').click()"><i class="fa-solid fa-upload"></i> استعادة من ملف</button>
+                <input type="file" id="backupFile" accept=".json,application/json" style="display:none;" onchange="pickBackupFile(this)">
+              </div>
             </div>
             <div class="panel-body">
+              <div id="backupStatus" style="padding:14px; background:var(--bg); border-radius:10px; margin-bottom:16px; font-size:.85rem; line-height:1.9; color:var(--text-gray);"></div>
               <div class="table-wrap" id="backupsTableWrap"></div>
             </div>
           </div>
@@ -1175,6 +1181,21 @@
       <div class="modal-footer">
         <button class="btn btn-outline" onclick="closeUserModal()">إلغاء</button>
         <button class="btn btn-primary" onclick="saveUser()" id="saveUserBtn"><i class="fa-solid fa-check"></i> حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="restoreModal">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header"><h3><i class="fa-solid fa-rotate-left"></i> استعادة نسخة احتياطية</h3><button class="modal-close" onclick="closeRestoreModal()" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-body">
+        <p id="restoreSource" style="font-weight:700; margin-bottom:14px;"></p>
+        <div id="restoreParts"></div>
+        <p style="margin-top:14px; font-size:.82rem; line-height:1.9; color:var(--text-gray);">لا يُحذف أي شيء أضفته بعد هذه النسخة. ما حذفته وما زال في سلة المحذوفات يبقى فيها. وقبل البدء تُحفظ نسخة من الوضع الحالي للرجوع إليها.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeRestoreModal()">إلغاء</button>
+        <button class="btn btn-primary" id="restoreConfirm" onclick="confirmRestore()"><i class="fa-solid fa-rotate-left"></i> استعادة</button>
       </div>
     </div>
   </div>
@@ -3461,21 +3482,9 @@
     }
 
     async function exportData() {
-      try {
-        showLoading(true);
-        await Promise.all([loadAllData(), loadDeliveryAll()]);
-        // المفاتيح السرية لا تدخل في الملف
-        const { telegramBotToken, ecotrackToken, ...settings } = data.settings;
-        const backup = { version: 7, exportedAt: new Date().toISOString(), products: data.products, settings, theme: data.theme, delivery: deliveryAllCache.byWilaya, orders: data.orders };
-        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `nova-store-backup-${new Date().toISOString().slice(0,10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('تم التصدير ✓');
-      } catch(e) { showToast('فشل التصدير', 'error'); }
+      showLoading(true);
+      try { await saveBackupFile('/api/backups/export', `nova-store-backup-${new Date().toISOString().slice(0,10)}.json`); }
+      catch (e) { showToast(e.message, 'error'); }
       finally { showLoading(false); }
     }
 
@@ -3955,9 +3964,13 @@
     // ============================================================
     // BACKUPS
     // ============================================================
+    let backupsCache = [];
     async function loadBackups() {
       try {
         const backups = await apiJSON('/api/backups');
+        backupsCache = backups;
+        const last = backups.find(b => Number(b.is_auto) === 1), late = !last || Date.now() - toDate(last.created_at) > 48 * 3600e3;
+        document.getElementById('backupStatus').innerHTML = `<b style="color:var(--${late ? 'danger' : 'success'});"><i class="fa-solid fa-${late ? 'triangle-exclamation' : 'circle-check'}"></i> ${last ? `آخر نسخة تلقائية: ${formatDate(last.created_at)}` : 'لا توجد نسخة تلقائية بعد'}</b><br>تُؤخذ نسخة كل يوم وحدها ونحتفظ بآخر 14 نسخة. نزّل نسخة على جهازك مرة كل أسبوع، لأن هذه النسخ محفوظة في نفس قاعدة بيانات المتجر.`;
         const wrap = document.getElementById('backupsTableWrap');
         if (!backups.length) {
           wrap.innerHTML = '<div class="empty-state"><i class="fa-solid fa-database"></i><p>لا توجد نسخ احتياطية بعد. اضغط "إنشاء نسخة جديدة الآن"</p></div>';
@@ -3965,16 +3978,16 @@
         }
         wrap.innerHTML = `<table><thead><tr><th>الاسم</th><th>النوع</th><th>المحتوى</th><th>المنشئ</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>${backups.map(b => {
           const c = b.item_counts || {};
-          const isAuto = Number(b.is_auto) === 1;
+          const [label, icon, color, bg] = [['يدوية', 'hand', '#00b894', 'rgba(0,184,148,.15)'], ['تلقائية', 'robot', '#f39c12', 'rgba(243,156,18,.15)'], ['قبل استعادة', 'rotate-left', '#0984e3', 'rgba(9,132,227,.15)']][Number(b.is_auto)] || [];
           return `<tr>
             <td style="font-weight:700;font-size:.85rem;">${escapeHtml(b.name || '-')}</td>
-            <td><span class="status-badge" style="background:${isAuto ? 'rgba(243,156,18,.15)' : 'rgba(0,184,148,.15)'};color:${isAuto ? '#f39c12' : '#00b894'};"><i class="fa-solid fa-${isAuto ? 'robot' : 'hand'}"></i> ${isAuto ? 'تلقائية' : 'يدوية'}</span></td>
+            <td><span class="status-badge" style="background:${bg};color:${color};"><i class="fa-solid fa-${icon}"></i> ${label}</span></td>
             <td style="font-size:.78rem;color:var(--text-gray);">📦 ${c.products || 0} منتج · 🛒 ${c.orders || 0} طلب · 👤 ${c.users || 0} مستخدم</td>
             <td style="font-size:.82rem;">${escapeHtml(b.created_by_username || 'system')}</td>
             <td style="font-size:.82rem;">${formatDate(b.created_at)}</td>
             <td><div class="row-actions">
               <button class="icon-btn icon-btn-view" onclick="downloadBackup(${b.id})" title="تحميل JSON"><i class="fa-solid fa-download"></i></button>
-              <button class="icon-btn icon-btn-slip" onclick="restoreBackup(${b.id})" title="استعادة آمنة"><i class="fa-solid fa-rotate-left"></i></button>
+              <button class="icon-btn icon-btn-slip" onclick="restoreBackup(${b.id})" title="استعادة"><i class="fa-solid fa-rotate-left"></i></button>
               <button class="icon-btn icon-btn-del" onclick="deleteBackup(${b.id})" title="حذف النسخة"><i class="fa-solid fa-trash"></i></button>
             </div></td>
           </tr>`;
@@ -3992,35 +4005,84 @@
       } catch (e) { showToast(e.message, 'error'); }
       finally { showLoading(false); }
     }
-    async function downloadBackup(id) {
-      try {
-        const res = await apiFetch(`/api/backups/${id}/download`);
-        if (!res.ok) throw new Error('فشل التحميل');
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `nova-store-backup-${id}-${new Date().toISOString().slice(0,10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('تم تحميل الملف ✓', 'success');
-      } catch (e) { showToast(e.message, 'error'); }
+    async function saveBackupFile(path, filename) {
+      const res = await apiFetch(path);
+      if (!res.ok) throw new Error('فشل التنزيل');
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showToast('تم تنزيل الملف ✓', 'success');
     }
-    async function restoreBackup(id) {
-      if (!confirm('استعادة الإعدادات والثيم وأسعار التوصيل من هذه النسخة؟\n\nقبل الاستعادة، سيتم إنشاء نسخة احتياطية من الوضع الحالي تلقائياً.')) return;
+    async function downloadBackup(id) {
+      try { await saveBackupFile(`/api/backups/${id}/download`, `nova-store-backup-${id}.json`); }
+      catch (e) { showToast(e.message, 'error'); }
+    }
+    let restoring = null; // { id } نسخة من القائمة، أو { text } ملف من الجهاز
+    function openRestoreModal(source, title, counts) {
+      restoring = source;
+      document.getElementById('restoreSource').textContent = title;
+      document.getElementById('restoreParts').innerHTML = [
+        ['products', `المنتجات (${counts.products || 0})`, 'المنتج الناقص يعود، والموجود يرجع إلى سعره وصوره وأعماره في النسخة. كمية المخزون الحالية لا تتغير.'],
+        ['orders', `الطلبات (${counts.orders || 0})`, 'الطلب الناقص يعود. الطلبات الموجودة لا تتغير حالتها.'],
+        ['settings', 'الإعدادات والألوان', 'اسم المتجر والشعار والهواتف والبطاقات والألوان.'],
+        ['delivery', 'أسعار التوصيل', 'ترجع إلى الأسعار المحفوظة في النسخة.']
+      ].map(([key, label, hint]) => `<label style="display:flex; gap:12px; align-items:flex-start; padding:12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer;">
+        <input type="checkbox" value="${key}" style="width:18px; height:18px; margin-top:4px; flex-shrink:0;"><span><b>${label}</b><br><small style="color:var(--text-gray); line-height:1.8;">${hint}</small></span></label>`).join('');
+      document.getElementById('restoreModal').classList.add('show');
+    }
+    function closeRestoreModal() { document.getElementById('restoreModal').classList.remove('show'); restoring = null; }
+    function restoreBackup(id) {
+      const b = backupsCache.find(x => x.id === id);
+      openRestoreModal({ id }, `${b.name || 'نسخة'} — ${formatDate(b.created_at)}`, b.item_counts || {});
+    }
+    async function pickBackupFile(input) {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      try {
+        const text = await file.text(), content = JSON.parse(text), rows = content.tables || content;
+        if (![2, 3].includes(content.version) || !Array.isArray(rows.products) || !Array.isArray(rows.orders)) throw new Error('غير صالح');
+        openRestoreModal({ text }, `${file.name} — ${formatDate(content.createdAt)}`, { products: rows.products.length, orders: rows.orders.length });
+      } catch (e) { showToast('هذا الملف ليس نسخة احتياطية صالحة لهذا المتجر', 'error'); }
+    }
+    async function confirmRestore() {
+      const parts = [...document.querySelectorAll('#restoreParts input:checked')].map(i => i.value).join(',');
+      if (!parts) return showToast('اختر ما تريد استعادته', 'info');
+      const { id, text } = restoring, btn = document.getElementById('restoreConfirm');
+      btn.disabled = true;
       showLoading(true);
       try {
-        const res = await apiJSON(`/api/backups/${id}/restore`, { method: 'POST' });
+        const request = { method: 'POST' };
+        if (text) {
+          request.body = text;
+          if (text.length > 2e6 && window.CompressionStream) { // حدّ السيرفر للملف المرسل 4.5 ميغا
+            request.body = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+            request.headers = { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' };
+          }
+        }
+        const { report } = await apiJSON(`/api/backups/${id || 'import'}${id ? '/restore' : ''}?parts=${parts}`, request);
+        closeRestoreModal();
         await loadAllData();
         applyThemeToAdmin();
         loadThemeForm();
         loadSettingsForm();
+        applyLogoToSidebar();
         await loadDeliveryAll();
         renderDashboard();
+        renderProductsTable();
+        renderOrdersView();
         await loadBackups();
-        showToast(res.message || 'تمت الاستعادة ✓', 'success');
+        const done = [
+          report.newProducts && `عاد ${report.newProducts} منتج ناقص`, report.updatedProducts && `رجع ${report.updatedProducts} منتج إلى حالته في النسخة`,
+          report.newOrders && `عاد ${report.newOrders} طلب ناقص`, report.settings && 'رجعت الإعدادات والألوان', report.delivery && 'رجعت أسعار التوصيل',
+          report.inTrash && `${report.inTrash} في سلة المحذوفات لم تُلمس`
+        ].filter(Boolean);
+        showToast(done.length ? `تمت الاستعادة ✓ ${done.join('، ')}` : 'لا شيء ناقص: كل ما في النسخة موجود في المتجر ✓', 'success');
       } catch (e) { showToast(e.message, 'error'); }
-      finally { showLoading(false); }
+      finally { btn.disabled = false; showLoading(false); }
     }
     async function deleteBackup(id) {
       if (!confirm('حذف هذه النسخة نهائياً؟')) return;
@@ -4055,6 +4117,7 @@
           loadTrash().catch(() => {});
           loadErrorLogs();
         }
+        fetch(API_BASE + '/api/cron/backup').catch(() => {}); // احتياطاً إذا لم يعمل الموعد الليلي
         loadDeliveryAll().catch(() => {});
       } catch (err) {
         if (authToken) showToast((err.message || 'فشل تحميل البيانات') + ' — أعد تحميل الصفحة', 'error');
@@ -4071,6 +4134,7 @@
         document.getElementById('orderDetailsModal').classList.remove('show');
         document.getElementById('userModal').classList.remove('show');
         document.getElementById('activityModal').classList.remove('show');
+        closeRestoreModal();
         closeImageViewer();
       }
     });

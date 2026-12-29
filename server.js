@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const zlib = require('zlib');
 const { createClient } = require('@libsql/client');
 const cloudinary = require('cloudinary').v2;
 const bcrypt = require('bcryptjs');
@@ -1120,62 +1121,217 @@ async function saveToTrash(itemType, itemId, itemName, itemData, user) {
   } catch (e) { console.error('❌ saveToTrash error:', e.message); }
 }
 
-async function createBackup(name, user, isAuto = false) {
-  const products = await loadProducts('1=1', [], 'id');
-  const settingsRes = await db.execute('SELECT key, value FROM settings');
-  const settings = {};
-  for (const row of settingsRes.rows) settings[row.key] = row.value;
-  const themeRes = await db.execute('SELECT name, color_value FROM theme_colors');
-  const theme = {};
-  for (const row of themeRes.rows) theme[row.name] = row.color_value;
-  const deliveryRes = await db.execute('SELECT * FROM delivery_prices');
-  const delivery = deliveryRes.rows;
-  const usersRes = await db.execute('SELECT id, username, email, full_name, role, is_active, created_at FROM users');
-  const users = usersRes.rows;
-  const ordersRes = await db.execute({ sql: "SELECT * FROM orders ORDER BY created_at DESC LIMIT 1000", args: [] });
-  const backupItems = groupBy((await db.execute('SELECT * FROM order_items ORDER BY id')).rows, 'order_id');
-  const orders = ordersRes.rows.map(o => ({ ...o, items: backupItems.get(o.id) || [] }));
+// ==================== النسخ الاحتياطي ====================
+// النسخة تحمل صفوف الجداول كما هي، فيعود المتجر منها مطابقاً. المستخدمون يُحفظون للاطلاع فقط (بدون كلمات المرور)
+const BACKUP_TABLES = ['products', 'product_colors', 'product_color_images', 'product_ages', 'product_details',
+  'customers', 'orders', 'order_items', 'order_status_history', 'settings', 'theme_colors', 'delivery_prices'];
+const BACKUP_USERS = 'SELECT id, username, email, full_name, role, is_active, created_at FROM users';
+const SECRET_SETTINGS = ['telegramBotToken', 'ecotrackToken'];
+const AUTO_BACKUP = 1, SAFETY_BACKUP = 2; // قيمة is_auto: نسخة يومية، أو نسخة أُخذت قبل استعادة
 
-  const backupData = { version: 2, createdAt: new Date().toISOString(), products, settings, theme, delivery, users, orders };
-  const counts = { products: products.length, orders: orders.length, users: users.length };
+async function readBackupData() {
+  const results = await db.batch([...BACKUP_TABLES.map(t => `SELECT * FROM ${t}`), BACKUP_USERS], 'read');
+  const tables = {};
+  BACKUP_TABLES.forEach((t, i) => { tables[t] = results[i].rows.map(r => ({ ...r })); });
+  tables.customers.forEach(c => { delete c.password_hash; });
+  return { version: 3, createdAt: new Date().toISOString(), tables, users: results.at(-1).rows.map(r => ({ ...r })) };
+}
+const backupCounts = (data) => ({ products: data.tables.products.length, orders: data.tables.orders.length, users: (data.users || []).length });
 
+async function createBackup(name, user, kind = 0) {
+  const data = await readBackupData(), counts = backupCounts(data);
   const result = await db.execute({
+    // الشرط داخل الإدراج: لا تُسجَّل نسختان يوميتان إذا طُلبتا في اللحظة نفسها
     sql: `INSERT INTO backups (name, description, data, item_counts, created_by_user_id, created_by_username, is_auto)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          SELECT ?, '', ?, ?, ?, ?, ? ${kind === AUTO_BACKUP ? `WHERE NOT EXISTS (${RECENT_BACKUP})` : ''}`,
     args: [
-      name || `نسخة ${new Date().toLocaleString('ar-DZ')}`, '',
-      JSON.stringify(backupData), JSON.stringify(counts),
-      user?.user_id || null, user?.username || 'system', isAuto ? 1 : 0
+      name || `نسخة ${new Date().toISOString().slice(0, 10)}`, JSON.stringify(data), JSON.stringify(counts),
+      user?.user_id || null, user?.username || 'system', kind
     ]
   });
-
-  console.log('✅ Backup created, id =', result.lastInsertRowid);
   return { id: Number(result.lastInsertRowid), counts };
 }
 
+// كل يوم نسخة. 20 ساعة وليس 24 لأن موعد Vercel اليومي قد يتقدم أو يتأخر ساعة
+const RECENT_BACKUP = `SELECT 1 FROM backups WHERE is_auto = ${AUTO_BACKUP} AND created_at > datetime('now', '-20 hours')`;
 async function maybeAutoBackup() {
   try {
-    const lastRes = await db.execute({
-      sql: "SELECT id, created_at FROM backups WHERE is_auto = 1 ORDER BY created_at DESC LIMIT 1", args: []
+    if ((await db.execute(RECENT_BACKUP)).rows.length) return true;
+    await createBackup('نسخة تلقائية', null, AUTO_BACKUP);
+    const keep = (kind, count) => `DELETE FROM backups WHERE is_auto = ${kind} AND id NOT IN (SELECT id FROM backups WHERE is_auto = ${kind} ORDER BY id DESC LIMIT ${count})`;
+    await runBatch([keep(AUTO_BACKUP, 14), keep(SAFETY_BACKUP, 5)]);
+    return true;
+  } catch (err) {
+    console.error('Auto backup failed:', err.message);
+    await logError(err, { path: '/api/cron/backup', method: 'GET' }, 'backup');
+    return false;
+  }
+}
+
+class BackupError extends Error {}
+const sameTime = (a, b) => toIso(a) === toIso(b);
+const sqlTime = (value) => String(value || new Date().toISOString()).slice(0, 19).replace('T', ' ');
+
+// نسخ ما قبل ديسمبر 2026 (version 2) كانت تحفظ المنتجات بشكل صفحة العرض: نعيدها إلى صفوف الجداول
+function upgradeBackup(old) {
+  const t = Object.fromEntries(BACKUP_TABLES.map(name => [name, []]));
+  let colorId = 0;
+  for (const p of old.products || []) {
+    t.products.push({
+      id: p.id, name: p.name, slug: p.slug, category: p.category, category_label: p.categoryLabel, gender: p.gender,
+      price: p.price, old_price: p.oldPrice, badge: p.badge, badge_type: p.badgeType, badge_color: p.badgeColor, badge_color_name: p.badgeColorName,
+      description: p.description, stock_quantity: p.stockQuantity || 0, track_stock: p.stockQuantity == null ? 0 : 1, hidden_by_stock: p.hiddenByStock ? 1 : 0,
+      is_active: p.isActive === false ? 0 : 1, is_set: p.isSet ? 1 : 0, views_count: p.viewsCount || 0, sales_count: p.salesCount || 0,
+      created_at: sqlTime(p.createdAt), updated_at: sqlTime(p.updatedAt)
     });
-    let shouldBackup = false;
-    if (lastRes.rows.length === 0) shouldBackup = true;
-    else {
-      const lastDate = new Date(toIso(lastRes.rows[0].created_at));
-      const hoursSince = (Date.now() - lastDate.getTime()) / (1000 * 60 * 60);
-      if (hoursSince >= 24) shouldBackup = true;
+    (p.colors || []).forEach((c, ci) => {
+      const ages = c.comboAvailableAges?.length ? c.comboAvailableAges : c.soldAges?.length ? { soldOut: c.soldAges } : null;
+      t.product_colors.push({
+        id: ++colorId, product_id: p.id, name: c.name, hex: c.hex || '#cccccc', combo_name: c.comboName, part_label: c.partLabel,
+        combo_available_ages: ages && JSON.stringify(ages), sort_order: ci
+      });
+      (c.images || []).filter(Boolean).forEach((url, i) => t.product_color_images.push({
+        color_id: colorId, media_url: url, media_type: isVideoUrl(url) ? 'video' : 'image', is_main: i ? 0 : 1, pose: c.imagePoses?.[i] || null, sort_order: i
+      }));
+    });
+    (p.ages || []).forEach((age, i) => t.product_ages.push({ product_id: p.id, age_label: age, sort_order: i }));
+    (p.details || []).forEach((text, i) => t.product_details.push({ product_id: p.id, detail_text: text, sort_order: i }));
+  }
+  for (const { items, ...order } of old.orders || []) {
+    t.orders.push(order);
+    t.order_items.push(...(items || []));
+  }
+  t.settings = Object.entries(old.settings || {}).map(([key, value]) => ({ key, value }));
+  t.theme_colors = Object.entries(old.theme || {}).map(([name, color_value]) => ({ name, color_value }));
+  t.delivery_prices = (old.delivery || []).filter(d => d.delivery_type !== 'express');
+  return { version: 3, createdAt: old.createdAt, tables: t, users: old.users || [] };
+}
+function readBackup(data) {
+  if (data?.version === 2 && Array.isArray(data.products) && Array.isArray(data.delivery)) return upgradeBackup(data);
+  const isRows = (rows) => Array.isArray(rows) && rows.every(r => r && typeof r === 'object');
+  if (data?.version !== 3 || !data.tables || !BACKUP_TABLES.every(t => isRows(data.tables[t]))) throw new BackupError('هذا الملف ليس نسخة احتياطية صالحة لهذا المتجر');
+  return data;
+}
+
+// الاستعادة لا تحذف شيئاً أُضيف بعد النسخة:
+// - المنتجات: الناقص يعود، والموجود يرجع إلى بياناته في النسخة، ومخزونه الحالي يبقى لأن قطعاً بيعت بعدها
+// - الطلبات: الناقص يعود، والموجود لا يتغير حتى لا تضيع حالته
+// - ما حذفه الأدمن وما زال في سلة المحذوفات يبقى فيها
+const RESTORE_PARTS = ['products', 'orders', 'settings', 'delivery'];
+async function restoreBackup(rawData, parts, user, label) {
+  const { tables: from } = readBackup(rawData);
+  const wants = new Set(RESTORE_PARTS.filter(p => parts.includes(p)));
+  if (!wants.size) throw new BackupError('اختر ما تريد استعادته');
+  await createBackup(`قبل استعادة "${label}"`.slice(0, 200), user, SAFETY_BACKUP);
+
+  const [products, colors, orders, customers, users, trash, settings, ...columnInfo] = (await db.batch([
+    'SELECT id, name, slug, created_at FROM products', 'SELECT COALESCE(MAX(id), 0) AS top FROM product_colors',
+    'SELECT id, order_number, client_ref FROM orders', 'SELECT id, phone FROM customers', 'SELECT id FROM users',
+    'SELECT item_type, item_id FROM deleted_items', 'SELECT key, value FROM settings',
+    ...BACKUP_TABLES.map(t => `PRAGMA table_info(${t})`)
+  ], 'read')).map(r => r.rows);
+  const columnsOf = Object.fromEntries(BACKUP_TABLES.map((t, i) => [t, columnInfo[i].map(c => c.name)]));
+  const trashed = (type) => new Set(trash.filter(d => d.item_type === type).map(d => String(d.item_id)));
+  const topId = (...lists) => lists.flat().reduce((top, r) => Math.max(top, Number(r.id) || 0), 0);
+  const report = { newProducts: 0, updatedProducts: 0, newOrders: 0, inTrash: 0, settings: wants.has('settings'), delivery: wants.has('delivery') };
+  const statements = [];
+  // أسماء الأعمدة تؤخذ من قاعدة البيانات نفسها، فلا يصل أي نص من الملف إلى أمر SQL
+  const insert = (table, rows, onConflict = '') => {
+    const columns = columnsOf[table].filter(c => rows.some(r => r[c] !== undefined));
+    for (let i = 0; i < rows.length; i += 400) {
+      statements.push({
+        sql: `INSERT INTO ${table} (${columns.join(', ')}) SELECT ${columns.map(c => `json_extract(value, '$.${c}')`).join(', ')} FROM json_each(?) WHERE true ${onConflict}`,
+        args: [JSON.stringify(rows.slice(i, i + 400))]
+      });
     }
-    if (shouldBackup) {
-      await createBackup('نسخة تلقائية', null, true);
-      console.log('✅ Auto backup created');
-      const autoBackups = await db.execute({ sql: "SELECT id FROM backups WHERE is_auto = 1 ORDER BY created_at DESC", args: [] });
-      if (autoBackups.rows.length > 7) {
-        for (let i = 7; i < autoBackups.rows.length; i++) {
-          await db.execute({ sql: 'DELETE FROM backups WHERE id = ?', args: [autoBackups.rows[i].id] });
-        }
-      }
+  };
+  const withoutId = ({ id, ...row }) => row;
+
+  const productIds = new Map(); // رقم المنتج في النسخة ← رقمه في المتجر
+  const findProduct = (p) => products.find(c => c.id === p.id && sameTime(c.created_at, p.created_at))
+    || products.find(c => c.name === p.name && sameTime(c.created_at, p.created_at));
+  for (const p of from.products) { const same = findProduct(p); if (same) productIds.set(p.id, same.id); }
+
+  if (wants.has('products')) {
+    const inTrash = trashed('product'), usedIds = new Set(products.map(p => p.id)), slugs = new Set(products.map(p => p.slug));
+    let nextId = topId(products, from.products) + 1;
+    const rows = [];
+    for (const p of from.products) {
+      if (productIds.has(p.id)) { rows.push({ ...p, id: productIds.get(p.id), slug: products.find(c => c.id === productIds.get(p.id)).slug }); report.updatedProducts++; continue; }
+      if (inTrash.has(String(p.id))) { report.inTrash++; continue; }
+      const id = usedIds.has(p.id) ? nextId++ : p.id;
+      const slug = p.slug && slugs.has(p.slug) ? `${p.slug}-${id}` : p.slug;
+      slugs.add(slug);
+      productIds.set(p.id, id);
+      rows.push({ ...p, id, slug });
+      report.newProducts++;
     }
-  } catch (e) { console.error('Auto backup failed:', e.message); }
+    const kept = new Set(['id', 'slug', 'stock_quantity', 'track_stock', 'hidden_by_stock', 'views_count', 'sales_count', 'created_at', 'updated_at', 'is_active']);
+    insert('products', rows, `ON CONFLICT(id) DO UPDATE SET ${columnsOf.products.filter(c => !kept.has(c)).map(c => `${c} = excluded.${c}`).join(', ')},
+      is_active = CASE WHEN products.hidden_by_stock = 1 OR excluded.hidden_by_stock = 1 THEN products.is_active ELSE excluded.is_active END, updated_at = datetime('now')`);
+    const restored = new Set(rows.map(r => r.id)), ids = JSON.stringify([...restored]), inIds = 'IN (SELECT value FROM json_each(?))';
+    statements.push(
+      { sql: `DELETE FROM product_color_images WHERE color_id IN (SELECT id FROM product_colors WHERE product_id ${inIds})`, args: [ids] },
+      ...['product_colors', 'product_ages', 'product_details'].map(t => ({ sql: `DELETE FROM ${t} WHERE product_id ${inIds}`, args: [ids] }))
+    );
+    const ofRestored = (table) => from[table].filter(r => restored.has(productIds.get(r.product_id))).map(r => ({ ...r, product_id: productIds.get(r.product_id) }));
+    let nextColor = Math.max(Number(colors[0].top), topId(from.product_colors)) + 1;
+    const colorIds = new Map();
+    insert('product_colors', ofRestored('product_colors').map(c => { colorIds.set(c.id, nextColor); return { ...c, id: nextColor++ }; }));
+    insert('product_color_images', from.product_color_images.filter(i => colorIds.has(i.color_id)).map(i => ({ ...withoutId(i), color_id: colorIds.get(i.color_id) })));
+    for (const t of ['product_ages', 'product_details']) insert(t, ofRestored(t).map(withoutId));
+  }
+
+  if (wants.has('orders')) {
+    const inTrash = trashed('order'), numbers = new Set(orders.map(o => o.order_number)), usedIds = new Set(orders.map(o => o.id));
+    const refs = new Set(orders.map(o => o.client_ref).filter(Boolean)), existingProducts = new Set(products.map(p => p.id));
+    const customerPhones = new Map(from.customers.map(c => [c.id, c.phone])), knownPhones = new Set(customers.map(c => c.phone));
+    const orderIds = new Map(), userIds = new Set(users.map(u => u.id));
+    let nextId = topId(orders, from.orders) + 1, nextCustomer = topId(customers, from.customers) + 1;
+    const customerIds = new Map(customers.map(c => [c.phone, c.id])), usedCustomers = new Set(customers.map(c => c.id));
+    insert('customers', from.customers.filter(c => !knownPhones.has(c.phone)).map(c => {
+      const id = usedCustomers.has(c.id) ? nextCustomer++ : c.id;
+      customerIds.set(c.phone, id);
+      return { ...c, id };
+    }));
+    // طلب موجود ضاع سجل زبونه: يُربط به من جديد
+    statements.push('UPDATE orders SET customer_id = (SELECT id FROM customers WHERE phone = orders.phone1) WHERE customer_id IS NULL OR customer_id NOT IN (SELECT id FROM customers)');
+    const missing = from.orders.filter(o => {
+      if (numbers.has(o.order_number) || (o.client_ref && refs.has(o.client_ref))) return false;
+      if (inTrash.has(String(o.order_number))) { report.inTrash++; return false; }
+      return true;
+    });
+    insert('orders', missing.map(o => {
+      const id = usedIds.has(o.id) ? nextId++ : o.id;
+      orderIds.set(o.id, id);
+      return { ...o, id, customer_id: customerIds.get(customerPhones.get(o.customer_id) || o.phone1) ?? null };
+    }));
+    insert('order_items', from.order_items.filter(i => orderIds.has(i.order_id)).map(i => {
+      const productId = productIds.get(i.product_id) ?? null;
+      // مخزون المنتج الموجود لم يُخصم منه هذا الطلب العائد، فلا يُضاف إليه إذا أُلغي
+      return { ...withoutId(i), order_id: orderIds.get(i.order_id), product_id: productId, stock_deducted: productId && !existingProducts.has(productId) ? i.stock_deducted : 0 };
+    }));
+    insert('order_status_history', from.order_status_history.filter(h => orderIds.has(h.order_id)).map(h => ({
+      ...withoutId(h), order_id: orderIds.get(h.order_id), changed_by_user_id: userIds.has(h.changed_by_user_id) ? h.changed_by_user_id : null
+    })));
+    report.newOrders = missing.length;
+  }
+
+  if (wants.has('settings')) {
+    // مفاتيح تيليجرام وEcotrack: المفتاح الحالي هو الصحيح غالباً، فلا نستبدله بمفتاح قديم
+    const current = new Map(settings.map(s => [s.key, s.value]));
+    insert('settings', from.settings.filter(s => !SECRET_SETTINGS.includes(s.key) || (s.value && !current.get(s.key))).map(({ key, value }) => ({ key, value: String(value ?? '') })),
+      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')");
+    insert('theme_colors', from.theme_colors.map(({ name, color_value }) => ({ name, color_value })),
+      "ON CONFLICT(name) DO UPDATE SET color_value = excluded.color_value, updated_at = datetime('now')");
+  }
+  if (wants.has('delivery')) {
+    insert('delivery_prices', from.delivery_prices.map(({ delivery_type, wilaya, price }) => ({ delivery_type, wilaya, price })),
+      "ON CONFLICT(delivery_type, wilaya) DO UPDATE SET price = excluded.price, updated_at = datetime('now')");
+  }
+  await runBatch(statements); // كلها معاً أو لا شيء
+  await logAction(user?.username, 'استعادة نسخة احتياطية', `${label}: ${JSON.stringify(report)}`);
+  return report;
 }
 
 // ============================================================
@@ -2908,83 +3064,73 @@ app.delete('/api/error-logs', authMiddleware, adminMiddleware, async (req, res) 
 // ============================================================
 // 15) BACKUPS
 // ============================================================
+// يستدعيه Vercel كل ليلة (vercel.json)، ولوحة التحكم عند فتحها احتياطاً. لا يأخذ نسخة إذا وُجدت نسخة حديثة، ولا يكشف شيئاً
+app.get('/api/cron/backup', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ok = await maybeAutoBackup();
+  res.status(ok ? 200 : 500).json({ ok });
+});
+
 app.get('/api/backups', authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    // على Vercel لا يبقى السيرفر شغالاً في الخلفية، لذلك تُنشأ النسخة اليومية عند فتح اللوحة
     await maybeAutoBackup();
-    const result = await db.execute({
-      sql: 'SELECT id, name, description, item_counts, created_by_username, is_auto, created_at FROM backups ORDER BY created_at DESC', args: []
-    });
-    const backups = result.rows.map(row => ({
-      ...row,
-      item_counts: row.item_counts ? JSON.parse(row.item_counts) : null
-    }));
-    res.json(backups);
+    const result = await db.execute('SELECT id, name, description, item_counts, created_by_username, is_auto, created_at FROM backups ORDER BY id DESC');
+    res.json(result.rows.map(row => ({ ...row, item_counts: row.item_counts ? JSON.parse(row.item_counts) : null })));
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.post('/api/backups', authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const { name, description } = req.body || {};
-    const result = await createBackup(name, req.user, false);
+    const result = await createBackup(cleanText(req.body?.name, 120), req.user);
     res.json({ success: true, ...result });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.get('/api/backups/:id/download', authMiddleware, adminMiddleware, async (req, res) => {
+// الملف الذي ينزل على الجهاز لا يحمل المفاتيح السرية
+function sendBackupFile(req, res, data, name) {
+  if (data.tables) data.tables.settings = data.tables.settings.filter(s => !SECRET_SETTINGS.includes(s.key));
+  else for (const key of SECRET_SETTINGS) delete data.settings?.[key];
+  let body = Buffer.from(JSON.stringify(data));
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Disposition', `attachment; filename="${name}.json"`);
+  if (body.length > 3e6 && req.acceptsEncodings('gzip')) { // حدّ Vercel للرد 4.5 ميغا
+    body = zlib.gzipSync(body);
+    res.setHeader('Content-Encoding', 'gzip');
+  }
+  res.end(body);
+}
+app.get('/api/backups/export', authMiddleware, adminMiddleware, async (req, res) => {
+  try { sendBackupFile(req, res, await readBackupData(), 'nova-store-backup'); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.get('/api/backups/:id(\\d+)/download', authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const result = await db.execute({ sql: 'SELECT * FROM backups WHERE id = ?', args: [parseInt(req.params.id)] });
-    if (result.rows.length === 0) return res.status(404).json({ error: 'غير موجود' });
-    const backup = result.rows[0];
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="babyshop-backup-${backup.id}-${new Date(backup.created_at).toISOString().slice(0,10)}.json"`);
-    res.send(backup.data);
+    const { rows: [backup] } = await db.execute({ sql: 'SELECT data FROM backups WHERE id = ?', args: [Number(req.params.id)] });
+    if (!backup) return res.status(404).json({ error: 'غير موجود' });
+    sendBackupFile(req, res, JSON.parse(backup.data), `nova-store-backup-${req.params.id}`);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/backups/:id/restore', authMiddleware, adminMiddleware, async (req, res) => {
+async function answerRestore(req, res, data, label) {
   try {
-    const id = parseInt(req.params.id);
-    const result = await db.execute({ sql: 'SELECT * FROM backups WHERE id = ?', args: [id] });
-    if (result.rows.length === 0) return res.status(404).json({ error: 'غير موجود' });
-    const backup = result.rows[0];
-    const data = JSON.parse(backup.data);
-    await createBackup(`قبل استعادة "${backup.name}"`, req.user, true);
-
-    if (data.settings && typeof data.settings === 'object') {
-      for (const [key, value] of Object.entries(data.settings)) {
-        await db.execute({
-          sql: `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
-          args: [key, String(value)]
-        });
-      }
-    }
-    if (data.theme && typeof data.theme === 'object') {
-      for (const [name, value] of Object.entries(data.theme)) {
-        await db.execute({
-          sql: `INSERT INTO theme_colors (name, color_value, updated_at) VALUES (?, ?, datetime('now'))
-                ON CONFLICT(name) DO UPDATE SET color_value = excluded.color_value, updated_at = datetime('now')`,
-          args: [name, String(value)]
-        });
-      }
-    }
-    if (Array.isArray(data.delivery)) {
-      for (const dp of data.delivery) {
-        if (dp.delivery_type === 'express') continue;
-        await db.execute({
-          sql: `INSERT INTO delivery_prices (delivery_type, wilaya, price, updated_at) VALUES (?, ?, ?, datetime('now'))
-                ON CONFLICT(delivery_type, wilaya) DO UPDATE SET price = excluded.price, updated_at = datetime('now')`,
-          args: [dp.delivery_type, dp.wilaya, dp.price]
-        });
-      }
-    }
-    res.json({ success: true, message: 'تم استعادة الإعدادات والثيم والتوصيل ✓' });
+    const parts = String(req.query.parts || '').split(',');
+    res.json({ success: true, report: await restoreBackup(data, parts, req.user, label) });
   } catch (err) {
-    console.error('restore backup error:', err);
-    res.status(500).json({ error: err.message });
+    if (err instanceof BackupError) return res.status(400).json({ error: err.message });
+    console.error('restore backup error:', err.message);
+    await logError(err, { path: req.path, method: req.method, user: req.user }, 'backup');
+    res.status(500).json({ error: 'لم تكتمل الاستعادة، ولم يتغير شيء في المتجر. التفاصيل في سجل الأخطاء.' });
   }
+}
+app.post('/api/backups/:id(\\d+)/restore', authMiddleware, adminMiddleware, async (req, res) => {
+  let backup;
+  try { backup = (await db.execute({ sql: 'SELECT name, data FROM backups WHERE id = ?', args: [Number(req.params.id)] })).rows[0]; }
+  catch (err) { return res.status(500).json({ error: err.message }); }
+  if (!backup) return res.status(404).json({ error: 'غير موجود' });
+  await answerRestore(req, res, JSON.parse(backup.data), backup.name);
 });
+app.post('/api/backups/import', authMiddleware, adminMiddleware, (req, res) => answerRestore(req, res, req.body, 'ملف من الجهاز'));
 
 app.delete('/api/backups/:id', authMiddleware, adminMiddleware, async (req, res) => {
   try { await db.execute({ sql: 'DELETE FROM backups WHERE id = ?', args: [parseInt(req.params.id)] }); res.json({ success: true }); }
