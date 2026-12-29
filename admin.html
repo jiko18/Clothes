@@ -468,6 +468,34 @@
     .order-mini-dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:1px solid rgba(0,0,0,.15);flex-shrink:0}
     .order-mini-age{color:var(--text-gray);font-size:.68rem;font-weight:600;white-space:nowrap;flex-shrink:0}
     .order-mini-more{font-size:.68rem;color:var(--primary);font-weight:700;padding:2px 8px;background:rgba(255,107,129,.1);border-radius:50px;align-self:flex-start;margin-top:2px}
+    .ship-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+    .ship-tab{display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);font-family:inherit;font-size:.85rem;font-weight:700;text-align:right;cursor:pointer}
+    .ship-tab b{font-size:1.3rem;line-height:1.3}
+    .ship-tab.active{border-color:var(--secondary);background:var(--card-bg);box-shadow:inset 0 -3px 0 var(--secondary)}
+    .ship-tab:focus-visible{outline:2px solid var(--secondary);outline-offset:2px}
+    .ship-alert{padding:12px 14px;margin-bottom:14px;border-radius:10px;background:rgba(243,156,18,.12);color:#b9770e;font-size:.85rem;font-weight:700;line-height:1.8}
+    .ship-hint{font-size:.85rem;color:var(--text-gray);line-height:1.8;margin-bottom:14px}
+    .ship-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:14px 0}
+    .ship-all{display:flex;align-items:center;gap:8px;font-size:.85rem;font-weight:700;cursor:pointer}
+    .ship-count{font-size:.82rem;color:var(--text-gray)}
+    .ship-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-inline-start:auto}
+    .ship-buttons .btn:disabled{opacity:.45;cursor:not-allowed}
+    .ship-card{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(150px,auto) auto;gap:14px;align-items:start;padding:14px;border:1.5px solid var(--border);border-radius:12px;margin-bottom:10px}
+    .ship-card.selected{border-color:var(--secondary)}
+    .ship-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+    .ship-tracking{font-family:'Courier New',monospace;font-size:.8rem;font-weight:700}
+    .ship-name{font-weight:700;font-size:.9rem}
+    .ship-name span{font-weight:400;margin-inline-start:6px}
+    .ship-place,.ship-raw{font-size:.8rem;color:var(--text-gray);line-height:1.8;overflow-wrap:anywhere}
+    .ship-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;white-space:nowrap}
+    @media(max-width:760px){
+      .ship-tabs{grid-template-columns:1fr 1fr}
+      .ship-card{grid-template-columns:auto minmax(0,1fr)}
+      .ship-items,.ship-side{grid-column:2}
+      .ship-side{flex-direction:row;align-items:center;justify-content:space-between}
+      .ship-buttons{margin:0;width:100%}
+      .ship-buttons .btn{flex:1 1 45%;justify-content:center}
+    }
     .short-id-badge{font-family:'Courier New',monospace;font-weight:800;font-size:.82rem;letter-spacing:.5px;color:var(--secondary)}
     /* ====== Ecotrack Integration ====== */
     #ecotrackSelectAll{width:18px;height:18px;cursor:pointer;accent-color:var(--primary);}
@@ -530,7 +558,8 @@
         <button class="nav-item active" data-view="dashboard"><i class="fa-solid fa-chart-line"></i> لوحة القيادة</button>
         <button class="nav-item" data-view="products"><i class="fa-solid fa-box"></i> المنتجات</button>
         <button class="nav-item" data-view="orders"><i class="fa-solid fa-shopping-bag"></i> الطلبات <span class="badge" id="ordersBadge" style="display:none;">0</span></button>
-        <button class="nav-item" data-view="delivery"><i class="fa-solid fa-truck-fast"></i> التوصيل</button>
+        <button class="nav-item" data-view="shipping"><i class="fa-solid fa-dolly"></i> الشحن <span class="badge" id="shippingBadge" style="display:none;">0</span></button>
+        <button class="nav-item" data-view="delivery"><i class="fa-solid fa-truck-fast"></i> أسعار التوصيل</button>
         <button class="nav-item" data-view="theme"><i class="fa-solid fa-palette"></i> الألوان</button>
         <button class="nav-item" data-view="settings"><i class="fa-solid fa-gear"></i> الإعدادات</button>
         <button class="nav-item" data-view="users" style="display:none;"><i class="fa-solid fa-users-gear"></i> المستخدمون</button>
@@ -651,8 +680,8 @@
               <h3><i class="fa-solid fa-shopping-bag"></i> الطلبات الواردة</h3>
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button class="btn btn-info admin-only" onclick="ecotrackSelectAllConfirmed()"><i class="fa-solid fa-check-double"></i> تحديد الكل المؤكد</button>
-                <button class="btn btn-success admin-only" onclick="ecotrackPushSelected()"><i class="fa-solid fa-truck"></i> إرسال المحدد إلى Ecotrack</button>
-                <button class="btn btn-outline" id="ecoSyncBtn" onclick="syncEcotrack(true)"><i class="fa-solid fa-rotate"></i> تحديث من Ecotrack</button>
+                <button class="btn btn-success admin-only" onclick="ecotrackPushSelected()"><i class="fa-solid fa-truck"></i> إضافة المحدد إلى Ecotrack</button>
+                <button class="btn btn-outline eco-sync-btn" onclick="syncEcotrack(true)"><i class="fa-solid fa-rotate"></i> تحديث من Ecotrack</button>
                 <button class="btn btn-danger" onclick="deleteOldDeliveredOrders()"><i class="fa-solid fa-broom"></i> حذف الطلبات القديمة</button>
                 <button class="btn btn-primary" onclick="exportOrdersReport()"><i class="fa-solid fa-file-export"></i> تصدير تقرير شامل</button>
               </div>
@@ -684,6 +713,31 @@
               </div>
               <div class="orders-results-count" id="ordersResultsCount"></div>
               <div class="table-wrap" id="ordersTableWrap"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-shipping">
+          <div class="panel">
+            <div class="panel-header">
+              <h3><i class="fa-solid fa-dolly"></i> تجهيز الطرود وإرسالها</h3>
+              <button class="btn btn-outline eco-sync-btn" onclick="syncEcotrack(true)"><i class="fa-solid fa-rotate"></i> تحديث من Ecotrack</button>
+            </div>
+            <div class="panel-body">
+              <div class="ship-tabs">
+                <button class="ship-tab" data-stage="add" onclick="setShipStage('add')"><b>0</b> 1. مؤكدة، تنتظر الإضافة</button>
+                <button class="ship-tab" data-stage="ready" onclick="setShipStage('ready')"><b>0</b> 2. جاهزة للإرسال</button>
+                <button class="ship-tab" data-stage="sent" onclick="setShipStage('sent')"><b>0</b> 3. عند شركة التوصيل</button>
+                <button class="ship-tab" data-stage="back" onclick="setShipStage('back')"><b>0</b> مرتجعات ومشاكل</button>
+              </div>
+              <div class="ship-alert" id="shipAlert" style="display:none;"></div>
+              <p class="ship-hint" id="shipHint"></p>
+              <div class="orders-search-input-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="shipSearch" placeholder="ابحث برقم الطلب، رقم التتبع، الاسم، الهاتف، أو الولاية..." oninput="renderShipping()">
+              </div>
+              <div class="ship-actions" id="shipActions"></div>
+              <div id="shipList"></div>
             </div>
           </div>
         </section>
@@ -890,7 +944,7 @@
                 <b><i class="fa-solid fa-circle-info"></i> كيف تحصل على الـ Token؟</b><br>
                 ادخل إلى حسابك على
                 <code style="direction:ltr;display:inline-block;">abdelivery.ecotrack.dz</code>
-                ← <b>الحساب (Compte)</b> ← <b>API</b> ← <b>Générer Token</b> ثم انسخه هنا.
+                ← اضغط على اسمك في الأعلى ← <b>Configuration API</b> ← <b>Voir Token</b> ثم انسخه هنا.
               </div>
 
               <div class="fg" style="margin-bottom:16px;">
@@ -975,6 +1029,9 @@
                   <option value="ecotrack-push">Ecotrack Push</option>
                   <option value="ecotrack-test">Ecotrack Test</option>
                   <option value="ecotrack-sync">Ecotrack Sync</option>
+                  <option value="ecotrack-ship">Ecotrack Ship</option>
+                  <option value="ecotrack-remove">Ecotrack Remove</option>
+                  <option value="ecotrack-label">Ecotrack Label</option>
                   <option value="create-order">إنشاء طلب</option>
                   <option value="product-save">حفظ منتج</option>
                   <option value="login">تسجيل دخول</option>
@@ -1551,7 +1608,8 @@
       dashboard: { title: 'لوحة القيادة', icon: 'gauge' },
       products: { title: 'المنتجات', icon: 'box' },
       orders: { title: 'الطلبات', icon: 'shopping-bag' },
-      delivery: { title: 'التوصيل', icon: 'truck-fast' },
+      shipping: { title: 'الشحن', icon: 'dolly' },
+      delivery: { title: 'أسعار التوصيل', icon: 'truck-fast' },
       theme: { title: 'الألوان', icon: 'palette' },
       settings: { title: 'الإعدادات', icon: 'gear' },
       users: { title: 'المستخدمون', icon: 'users-gear' },
@@ -1571,7 +1629,7 @@
       document.getElementById('headerIcon').className = `fa-solid fa-${info.icon}`;
       document.getElementById('sidebar').classList.remove('open');
       if (viewName === 'products' && authToken) refreshProducts();
-      if (viewName === 'orders' && authToken) refreshOrders();
+      if (['orders', 'shipping'].includes(viewName) && authToken) refreshOrders();
       if (viewName === 'delivery' && !document.querySelector('#deliveryTableBody tr.edited')) loadDeliveryAll().catch(() => {});
       if (viewName === 'users') loadUsers().catch(() => {});
       if (viewName === 'trash') loadTrash().catch(() => {});
@@ -1905,13 +1963,13 @@
     const selectedOrders = new Set();
     function renderOrdersTable(orders, selectable = false) {
       if (!orders.length) return `<div class="empty-state"><i class="fa-solid fa-inbox"></i><p>لا توجد طلبات</p></div>`;
-      const confirmed = orders.filter(o => o.status === 'confirmed');
+      const confirmed = orders.filter(canSendParcel);
       const allSelected = confirmed.length > 0 && confirmed.every(o => selectedOrders.has(o.orderId));
       return `<table><thead><tr>${selectable ? `<th style="width:40px;"><input type="checkbox" class="order-cb" title="تحديد كل المؤكدة" aria-label="تحديد كل الطلبات المؤكدة" ${allSelected ? 'checked' : ''} ${confirmed.length ? '' : 'disabled'} onchange="ecotrackSelectAllConfirmed()"></th>` : ''}<th>رقم الطلب</th><th>العميل</th><th>الهاتف</th><th>المنتجات</th><th>المبلغ</th><th>التوصيل</th><th>الحالة</th><th>التاريخ</th><th>إجراءات</th></tr></thead><tbody>
         ${orders.map(o => {
-          const canSelect = o.status === 'confirmed';
+          const canSelect = canSendParcel(o);
           return `<tr>
-            ${selectable ? `<td><input type="checkbox" class="order-cb" aria-label="تحديد الطلب" title="${canSelect ? 'تحديد الطلب' : 'يمكن تحديد الطلبات المؤكدة فقط'}" ${canSelect ? '' : 'disabled'} ${selectedOrders.has(o.orderId) ? 'checked' : ''} onchange="toggleOrderSelection('${escapeAttr(o.orderId)}', this.checked)"></td>` : ''}
+            ${selectable ? `<td><input type="checkbox" class="order-cb" aria-label="تحديد الطلب" title="${canSelect ? 'تحديد الطلب' : 'يمكن تحديد الطلبات المؤكدة التي لم تُضف إلى Ecotrack'}" ${canSelect ? '' : 'disabled'} ${selectedOrders.has(o.orderId) ? 'checked' : ''} onchange="toggleOrderSelection('${escapeAttr(o.orderId)}', this.checked)"></td>` : ''}
             <td style="font-size:0.8rem; font-weight:700; white-space:nowrap;"><span class="short-id-badge">${escapeHtml(getShortOrderId(o))}</span></td>
             <td>${escapeHtml((o.firstName||'') + ' ' + (o.lastName||''))}</td>
             <td>${buildPhoneLink(o.phone1)}</td>
@@ -2007,11 +2065,13 @@
       document.getElementById('ordersResultsCount').innerHTML = `عرض <strong>${list.length}</strong> من إجمالي <strong>${data.orders.length}</strong> طلب${search ? ' — نتائج البحث عن "' + escapeHtml(search) + '"' : ''}`;
       document.getElementById('ordersTableWrap').innerHTML = renderOrdersTable(list, currentUser?.role === 'admin');
       renderSyncLine();
+      renderShipping();
     }
 
     // حالة الطرد عند شركة التوصيل
     const PARCEL_STATUS = {
-      created: ['سُجّل عند شركة التوصيل', ''], pending_pickup: ['ينتظر أن تستلمه شركة التوصيل', ''], picked_up: ['استلمته شركة التوصيل', ''],
+      sending: ['يُضاف إلى Ecotrack الآن', ''], ready: ['في Ecotrack — أكّد إرساله من قسم الشحن', 'warn'], removed: ['لم يعد موجوداً في Ecotrack', 'bad'],
+      created: ['أُكّد إرساله وينتظر أن تستلمه شركة التوصيل', ''], pending_pickup: ['ينتظر أن تستلمه شركة التوصيل', ''], picked_up: ['استلمته شركة التوصيل', ''],
       in_transit: ['في الطريق', ''], at_hub: ['في مركز الفرز', ''], out_for_delivery: ['خرج مع عامل التوصيل', ''],
       delivery_attempted: ['حاولوا التسليم ولم ينجح — اتصل بالزبون', 'warn'], on_hold: ['معلّق — اتصل بالزبون', 'warn'],
       return_in_transit: ['في طريق الرجوع إليك', 'bad'], returned: ['رجع إليك — غيّر حالته إلى ملغى', 'bad'],
@@ -2026,7 +2086,7 @@
     const ecoSync = { running: false, error: '', configured: true };
     function renderSyncLine() {
       const el = document.getElementById('ecoSyncLine');
-      const onTheWay = data.orders.filter(o => isOnTheWay(o) && !['returned', 'cancelled', 'lost'].includes(o.shippingStatus));
+      const onTheWay = data.orders.filter(o => isOnTheWay(o) && !['ready', 'returned', 'cancelled', 'removed', 'lost'].includes(o.shippingStatus));
       el.style.display = onTheWay.length ? '' : 'none';
       const last = onTheWay.map(o => o.shippingCheckedAt).filter(Boolean).sort().pop();
       el.classList.toggle('bad', !!ecoSync.error || !ecoSync.configured);
@@ -2038,8 +2098,8 @@
     async function syncEcotrack(manual = false) {
       if (ecoSync.running || !authToken) return;
       if (!data.orders.some(isOnTheWay)) { if (manual) showToast('لا توجد طلبات مرسلة إلى Ecotrack وهي في الطريق', 'info'); return; }
-      const btn = document.getElementById('ecoSyncBtn'), icon = btn.querySelector('i');
-      ecoSync.running = true; btn.disabled = true; icon.classList.add('fa-spin');
+      const spin = (on) => document.querySelectorAll('.eco-sync-btn').forEach(btn => { btn.disabled = on; btn.querySelector('i').classList.toggle('fa-spin', on); });
+      ecoSync.running = true; spin(true);
       const total = { checked: 0, delivered: [], returned: [] };
       try {
         for (let round = 0, rounds = 1; round < Math.min(rounds, 15); round++) {
@@ -2050,10 +2110,10 @@
           if (r.checked) await refreshOrders();
           if (!round) rounds = 1 + Math.ceil(r.remaining / 12);
           if (!r.remaining || ecoSync.error || round + 1 >= rounds) break;
-          await new Promise(done => setTimeout(done, 13000)); // حد الخدمة: 60 طرداً في الدقيقة
+          await new Promise(done => setTimeout(done, 13000)); // حد Ecotrack: 50 سؤالاً في الدقيقة
         }
       } catch (e) { ecoSync.error = e.message || 'خطأ في الاتصال'; }
-      ecoSync.running = false; btn.disabled = false; icon.classList.remove('fa-spin');
+      ecoSync.running = false; spin(false);
       renderSyncLine();
       const n = total.delivered.length, profit = total.delivered.reduce((s, o) => s + o.subtotal, 0);
       if (n) showToast(`${n === 1 ? `وصل الطلب ${total.delivered[0].displayId}` : `وصل ${n} طلبات`} ✓ أُضيف ${profit.toLocaleString()} د.ج إلى صافي الأرباح`);
@@ -3925,7 +3985,7 @@
     // ============================================================
     // ERROR LOGS
     // ============================================================
-    const ERROR_TYPES = { 'ecotrack-push': 'إرسال إلى Ecotrack', 'ecotrack-sync': 'تتبع Ecotrack', 'ecotrack-test': 'اختبار Ecotrack', 'create-order': 'إنشاء طلب', 'product-save': 'حفظ منتج', login: 'تسجيل دخول', general: 'عام' };
+    const ERROR_TYPES = { 'ecotrack-push': 'إرسال إلى Ecotrack', 'ecotrack-sync': 'تتبع Ecotrack', 'ecotrack-ship': 'تأكيد إرسال طرد', 'ecotrack-remove': 'حذف طرد', 'ecotrack-label': 'طباعة ملصق', 'ecotrack-test': 'اختبار Ecotrack', 'create-order': 'إنشاء طلب', 'product-save': 'حفظ منتج', login: 'تسجيل دخول', general: 'عام' };
     let errorSearchTimer = null;
     function debouncedSearchErrors() {
       clearTimeout(errorSearchTimer);
@@ -4142,6 +4202,192 @@
     });
 
     // ============================================================
+    // قسم الشحن: إضافة ← ملصق ووثيقة تسليم ← تأكيد الإرسال
+    // ============================================================
+    const RESENDABLE = ['returned', 'cancelled', 'removed'];
+    const SHIP_STAGES = {
+      add: { empty: 'لا توجد طلبات مؤكدة تنتظر الإضافة. أكّد الطلب في قسم الطلبات ليظهر هنا.',
+        hint: 'طلبات أكّدتها ولم تُضف إلى شركة التوصيل بعد. حدّدها ثم اضغط «إضافة إلى Ecotrack».',
+        actions: [['push', 'إضافة إلى Ecotrack', 'plus', 'success']] },
+      ready: { empty: 'لا توجد طرود تنتظر تأكيد الإرسال.',
+        hint: 'اطبع الملصق وألصقه على الطرد، واطبع وثيقة التسليم، ثم أكّد الإرسال عندما تسلّم الطرود لشركة التوصيل.',
+        actions: [['labels', 'طباعة الملصقات', 'tag', 'info'], ['slip', 'وثيقة التسليم', 'file-signature', 'outline'], ['ship', 'تأكيد الإرسال', 'circle-check', 'success'], ['remove', 'حذف من Ecotrack', 'trash', 'danger']] },
+      sent: { empty: 'لا توجد طرود عند شركة التوصيل الآن.',
+        hint: 'طرود أكّدت إرسالها. حالتها تتحدث وحدها، وعند التسليم تنتقل إلى الأرباح.',
+        actions: [['labels', 'إعادة طباعة الملصقات', 'tag', 'info'], ['slip', 'وثيقة التسليم', 'file-signature', 'outline']] },
+      back: { empty: 'لا توجد مرتجعات أو مشاكل.',
+        hint: 'عندما تستلم القطعة المرتجعة غيّر حالة الطلب إلى «ملغى» في قسم الطلبات حتى ترجع إلى المخزون، أو أرسل الطلب من جديد.',
+        actions: [['push', 'إرسال من جديد', 'rotate-right', 'success']] }
+    };
+    const shipView = { stage: 'add', selected: new Set(), busy: false };
+
+    function canSendParcel(o) { return o.status === 'confirmed' && (!o.trackingNumber || RESENDABLE.includes(o.shippingStatus)); }
+    function shipStageOf(o) {
+      if (!o.trackingNumber) return o.status === 'confirmed' ? 'add' : null;
+      if (o.shippingStatus === 'ready') return 'ready'; // حتى لو أُلغي الطلب: الطرد ما زال في Ecotrack ويجب حذفه
+      if (['delivered', 'cancelled'].includes(o.status)) return null;
+      return [...RESENDABLE, 'lost'].includes(o.shippingStatus) ? 'back' : 'sent';
+    }
+    function shipOrders(stage) { return data.orders.filter(o => shipStageOf(o) === stage); }
+    function shipVisible() {
+      const search = document.getElementById('shipSearch').value.trim();
+      return shipOrders(shipView.stage).filter(o => !search || matchesSearch(search, [getShortOrderId(o), o.trackingNumber, o.firstName, o.lastName, o.phone1, o.phone2, o.wilaya, o.municipality]));
+    }
+    function shipChosen() { return shipVisible().filter(o => shipView.selected.has(o.orderId)); }
+    function daysWaiting(o) { return o.shippingSentAt ? Math.floor((Date.now() - new Date(o.shippingSentAt)) / 86400000) : 0; }
+
+    function daysText(n) { return n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${n} ${n <= 10 ? 'أيام' : 'يوماً'}`; }
+
+    function setShipStage(stage, selected = []) {
+      shipView.stage = stage;
+      shipView.selected = new Set(selected);
+      document.getElementById('shipSearch').value = '';
+      renderShipping();
+    }
+    function toggleShip(orderId, checked) { if (checked) shipView.selected.add(orderId); else shipView.selected.delete(orderId); renderShipping(); }
+    function toggleShipAll(checked) { shipView.selected = new Set(checked ? shipVisible().map(o => o.orderId) : []); renderShipping(); }
+
+    function renderShipping() {
+      const counts = Object.fromEntries(Object.keys(SHIP_STAGES).map(stage => [stage, shipOrders(stage).length]));
+      const waiting = counts.add + counts.ready, badge = document.getElementById('shippingBadge');
+      badge.textContent = waiting; badge.style.display = waiting ? '' : 'none';
+      document.querySelectorAll('.ship-tab').forEach(tab => {
+        const active = tab.dataset.stage === shipView.stage;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-pressed', active);
+        tab.querySelector('b').textContent = counts[tab.dataset.stage];
+      });
+      const late = shipOrders('ready').filter(o => daysWaiting(o) >= 3), oldest = Math.max(0, ...late.map(daysWaiting));
+      const alertBox = document.getElementById('shipAlert');
+      alertBox.style.display = late.length ? '' : 'none';
+      alertBox.innerHTML = late.length ? `<i class="fa-solid fa-triangle-exclamation"></i> ${late.length === 1 ? 'طرد واحد لم يؤكَّد إرساله' : `طرود لم يؤكَّد إرسالها: ${late.length}`} منذ 3 أيام أو أكثر (الأقدم منذ ${daysText(oldest)}). ما لا يؤكَّد إرساله يحذفه Ecotrack تلقائياً بعد شهر.` : '';
+
+      const stage = SHIP_STAGES[shipView.stage], list = shipVisible(), chosen = shipChosen();
+      const total = chosen.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+      document.getElementById('shipHint').textContent = stage.hint;
+      document.getElementById('shipActions').innerHTML = !list.length ? '' : `
+        <label class="ship-all"><input type="checkbox" class="order-cb" ${chosen.length === list.length ? 'checked' : ''} onchange="toggleShipAll(this.checked)"> تحديد الكل</label>
+        <span class="ship-count">${chosen.length ? `المحدد: <b>${chosen.length}</b> — ${total.toLocaleString()} د.ج` : 'لم تحدد أي طلب'}</span>
+        <div class="ship-buttons">${stage.actions.map(([name, label, icon, tone]) =>
+          `<button class="btn btn-${tone}" ${chosen.length && !shipView.busy ? '' : 'disabled'} onclick="shipAction('${name}')"><i class="fa-solid fa-${icon}"></i> ${label}</button>`).join('')}</div>`;
+      document.getElementById('shipList').innerHTML = list.map(renderShipCard).join('')
+        || `<div class="empty-state"><i class="fa-solid fa-box-open"></i><p>${document.getElementById('shipSearch').value.trim() ? 'لا توجد نتائج لهذا البحث' : stage.empty}</p></div>`;
+    }
+    function renderShipCard(o) {
+      const id = escapeAttr(o.orderId), days = daysWaiting(o), checked = shipView.selected.has(o.orderId);
+      const notes = [
+        o.shippingStatus === 'ready' && o.status === 'cancelled' ? '<span class="parcel-badge bad"><i class="fa-solid fa-ban"></i> الطلب ملغى: احذف الطرد من Ecotrack</span>' : '',
+        o.shippingStatus === 'ready' && days >= 1 ? `<span class="parcel-badge ${days >= 3 ? 'warn' : ''}"><i class="fa-solid fa-clock"></i> ينتظر التأكيد منذ ${daysText(days)}</span>` : '',
+        ['sent', 'back'].includes(shipStageOf(o)) ? parcelBadge(o) + (o.shippingRaw ? `<span class="ship-raw">${escapeHtml(o.shippingRaw)}</span>` : '') : ''
+      ].join('');
+      return `<div class="ship-card ${checked ? 'selected' : ''}">
+        <input type="checkbox" class="order-cb" aria-label="تحديد ${escapeAttr(getShortOrderId(o))}" ${checked ? 'checked' : ''} onchange="toggleShip('${id}', this.checked)">
+        <div class="ship-main">
+          <div class="ship-top"><span class="short-id-badge">${escapeHtml(getShortOrderId(o))}</span>
+            ${o.trackingNumber && o.shippingStatus !== 'removed' ? `<span class="ship-tracking" dir="ltr">${escapeHtml(o.trackingNumber)}</span>` : ''}
+            <span class="ecotrack-delivery-badge ${o.deliveryMethod === 'agency' ? 'agency">📦 وكالة' : 'home">🏠 منزل'}</span></div>
+          <div class="ship-name">${escapeHtml(`${o.firstName || ''} ${o.lastName || ''}`)} <span>${buildPhoneLink(o.phone1)}</span></div>
+          <div class="ship-place"><i class="fa-solid fa-location-dot"></i> ${escapeHtml([o.wilaya, o.municipality, o.address].filter(Boolean).join(' — '))}</div>
+          ${notes}
+        </div>
+        <div class="ship-items">${buildOrderItemsCell(o.items || [])}</div>
+        <div class="ship-side"><strong>${(o.total || 0).toLocaleString()} د.ج</strong>
+          <button class="icon-btn icon-btn-view" onclick="viewOrder('${id}')" title="تفاصيل الطلب" aria-label="تفاصيل الطلب"><i class="fa-solid fa-eye"></i></button></div>
+      </div>`;
+    }
+
+    // يرسل الطلبات على دفعات صغيرة: حد Ecotrack 50 طلباً في الدقيقة، ومدة الرد في السيرفر محدودة
+    async function runParcels(path, ids, extra = {}, onProgress = () => {}) {
+      const result = { done: [], errors: [] };
+      for (let i = 0; i < ids.length; i += 5) {
+        const part = ids.slice(i, i + 5);
+        try {
+          const r = await apiJSON(path, { method: 'POST', body: JSON.stringify({ orderIds: part, ...extra }) });
+          result.done.push(...r.tracking.map(t => t.orderId)); result.errors.push(...r.errors);
+        } catch (e) {
+          part.forEach(id => result.errors.push({ displayId: getShortOrderId(data.orders.find(o => o.orderId === id)), error: e.message }));
+          if (!authToken) break;
+        }
+        onProgress(Math.min(i + 5, ids.length));
+      }
+      return result;
+    }
+    function showParcelErrors(title, errors) {
+      if (errors.length) setTimeout(() => alert(`${title}\n\n${errors.map(e => `• ${e.displayId || e.orderId}: ${e.error}`).join('\n')}`), 400);
+    }
+
+    async function shipAction(name) {
+      const chosen = shipChosen(), ids = chosen.map(o => o.orderId), n = ids.length;
+      if (!n || shipView.busy) return;
+      const parcels = n === 1 ? 'طرد واحد' : n === 2 ? 'طردين' : `${n} ${n <= 10 ? 'طرود' : 'طرداً'}`;
+      if (name === 'push') return ecotrackAskPush(chosen);
+      if (name === 'slip') return printDeliverySlip(chosen);
+      if (name === 'labels') return printLabels(chosen);
+      const ship = name === 'ship';
+      if (ship && chosen.some(o => o.status === 'cancelled')) { showToast('يوجد طلب ملغى ضمن المحدد: احذف طرده بدل إرساله', 'error'); return; }
+      if (!confirm(ship ? `تأكيد إرسال ${parcels}؟\n\nبعد التأكيد لا يمكن تعديل الطرد ولا حذفه، وتصبح حالة الطلب «قيد التوصيل».`
+        : `حذف ${parcels} من Ecotrack؟\n\nالطلب يبقى في متجرك ويمكنك إضافته من جديد.`)) return;
+      shipView.busy = true; showLoading(true); renderShipping();
+      const r = await runParcels(ship ? '/api/shipping/ship' : '/api/shipping/remove', ids);
+      shipView.busy = false;
+      await refreshOrders();
+      showLoading(false);
+      // بعد التأكيد ننتقل إلى الطرود المرسلة وهي محددة، حتى تُطبع وثيقة التسليم مباشرة
+      if (ship && r.done.length && !r.errors.length) setShipStage('sent', r.done); else { r.done.forEach(id => shipView.selected.delete(id)); renderShipping(); }
+      if (r.done.length) showToast(ship ? `تم تأكيد الإرسال ✓ (${r.done.length})` : `حُذف من Ecotrack (${r.done.length})`, ship ? 'success' : 'info');
+      showParcelErrors(ship ? 'طرود لم يُؤكَّد إرسالها:' : 'طرود لم تُحذف:', r.errors);
+    }
+
+    async function printLabels(orders) {
+      if (orders.length > 20) { showToast('اختر 20 طرداً على الأكثر في كل طباعة', 'error'); return; }
+      const win = window.open('', '_blank'); // قبل الانتظار، وإلا منعها المتصفح
+      if (win) win.document.write('<!DOCTYPE html><html dir="rtl" lang="ar"><meta charset="UTF-8"><title>الملصقات</title><body style="font-family:Cairo,Arial,sans-serif;text-align:center;padding:60px 20px">جاري تحضير الملصقات...</body></html>');
+      shipView.busy = true; renderShipping();
+      try {
+        const res = await apiFetch('/api/shipping/labels', { method: 'POST', body: JSON.stringify({ orderIds: orders.map(o => o.orderId) }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+        const url = URL.createObjectURL(await res.blob());
+        if (win && !win.closed) win.location.href = url;
+        else { const a = document.createElement('a'); a.href = url; a.download = 'etiquettes.pdf'; a.click(); }
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60000);
+      } catch (e) {
+        if (win) win.close();
+        showToast(`تعذّرت طباعة الملصقات: ${e.message}`, 'error');
+      } finally { shipView.busy = false; renderShipping(); }
+    }
+
+    // وثيقة تسليم الطرود لشركة التوصيل (Décharge): يوقّعها الطرفان
+    function printDeliverySlip(orders) {
+      const win = window.open('', '_blank');
+      if (!win) { showToast('المتصفح منع فتح الصفحة: اسمح بالنوافذ المنبثقة لهذا الموقع', 'error'); return; }
+      const s = data.settings, now = new Date(), money = (v) => (Number(v) || 0).toLocaleString('fr-FR').replace(/\s/g, ' ');
+      const pad = (v) => String(v).padStart(2, '0'), date = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const phone = [].concat(s.phones || [], s.phone || []).filter(Boolean)[0] || '';
+      const rows = orders.map((o, i) => `<tr><td>${i + 1}</td><td class="code">${escapeHtml(o.trackingNumber)}</td><td class="nowrap">${escapeHtml(getShortOrderId(o))}</td>
+        <td><bdi>${escapeHtml(`${o.firstName || ''} ${o.lastName || ''}`)}</bdi></td><td class="nowrap">${escapeHtml(o.phone1)}${o.phone2 ? `<br>${escapeHtml(o.phone2)}` : ''}</td>
+        <td><bdi>${escapeHtml([o.wilaya, o.municipality].filter(Boolean).join(' — '))}</bdi></td><td class="nowrap">${o.deliveryMethod === 'agency' ? 'Stop Desk' : 'Domicile'}</td>
+        <td class="money">${money(o.total)}</td></tr>`).join('');
+      win.document.write(`<!DOCTYPE html><html lang="fr" dir="ltr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Décharge ${date}</title><style>
+        @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,'Cairo',sans-serif;color:#111;font-size:12px;margin:0;padding:16px}
+        header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:14px}h1{font-size:20px;margin:0 0 4px}
+        .parties{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}.box{border:1px solid #999;padding:10px;line-height:1.7}.box b{display:block}
+        table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}
+        .code{font-family:'Courier New',monospace;font-weight:700}.nowrap,.money{white-space:nowrap}.money{text-align:right;font-weight:700}tfoot td{font-weight:700;background:#f5f5f5}
+        .text{margin:14px 0;line-height:1.8}.signs{display:grid;grid-template-columns:1fr 1fr;gap:12px;break-inside:avoid}.signs .box{height:130px}
+        button{margin:18px auto 0;display:block;padding:10px 28px;font:700 15px 'Cairo',Arial;background:#111;color:#fff;border:0;border-radius:8px;cursor:pointer}@media print{body{padding:0}button{display:none}}
+        </style></head><body>
+        <header><div><h1>Décharge de colis</h1><bdi>وثيقة تسليم طرود</bdi></div><div style="text-align:right">Date : <b>${date}</b><br>Nombre de colis : <b>${orders.length}</b></div></header>
+        <div class="parties"><div class="box"><b>Expéditeur / <bdi>المرسل</bdi></b><bdi>${escapeHtml(s.storeName || '')}</bdi><br>${escapeHtml(phone)}</div>
+        <div class="box"><b>Société de livraison / <bdi>شركة التوصيل</bdi></b>AB Delivery</div></div>
+        <table><thead><tr><th>N°</th><th>Tracking</th><th>Réf.</th><th>Destinataire</th><th>Téléphone</th><th>Wilaya — Commune</th><th>Prestation</th><th>Montant (DA)</th></tr></thead>
+        <tbody>${rows}</tbody><tfoot><tr><td colspan="7">Total : ${orders.length} colis</td><td class="money">${money(orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0))}</td></tr></tfoot></table>
+        <p class="text">La société de livraison reconnaît avoir reçu de l'expéditeur les colis listés ci-dessus.<br><bdi>تقرّ شركة التوصيل باستلام الطرود المذكورة أعلاه من المرسل.</bdi></p>
+        <div class="signs"><div class="box"><b>Signature de l'expéditeur / <bdi>توقيع المرسل</bdi></b></div><div class="box"><b>Nom, signature et cachet du transporteur / <bdi>اسم وتوقيع وختم شركة التوصيل</bdi></b></div></div>
+        <button onclick="window.print()">Imprimer / طباعة</button><script>window.onload=()=>setTimeout(()=>window.print(),300);${'<' + '/script>'}</body></html>`);
+      win.document.close();
+    }
+
+    // ============================================================
     // ECOTRACK
     // ============================================================
     (function() {
@@ -4151,8 +4397,8 @@
         renderOrdersView();
       };
       window.ecotrackSelectAllConfirmed = function() {
-        const confirmed = filteredOrders().filter(o => o.status === 'confirmed');
-        if (!confirmed.length) { showToast('لا توجد طلبات مؤكدة لتحديدها', 'info'); return; }
+        const confirmed = filteredOrders().filter(canSendParcel);
+        if (!confirmed.length) { showToast('لا توجد طلبات مؤكدة تنتظر الإضافة إلى Ecotrack', 'info'); return; }
         const all = confirmed.every(o => selectedOrders.has(o.orderId));
         confirmed.forEach(o => { if (all) selectedOrders.delete(o.orderId); else selectedOrders.add(o.orderId); });
         renderOrdersView();
@@ -4161,9 +4407,12 @@
 
       window.ecotrackPushSelected = function() {
         // المحدد والظاهر حالياً فقط، حتى لا يُرسل طلب أخفته الفلترة
-        const chosen = filteredOrders().filter(o => o.status === 'confirmed' && selectedOrders.has(o.orderId));
+        const chosen = filteredOrders().filter(o => canSendParcel(o) && selectedOrders.has(o.orderId));
+        if (!chosen.length) { showToast('حدد طلباً مؤكداً واحداً على الأقل', 'error'); return; }
+        ecotrackAskPush(chosen);
+      };
+      window.ecotrackAskPush = function(chosen) {
         const ids = chosen.map(o => o.orderId);
-        if (!ids.length) { showToast('حدد طلباً مؤكداً واحداً على الأقل', 'error'); return; }
         const agencyCount = chosen.filter(o => o.deliveryMethod === 'agency').length;
         const homeCount = ids.length - agencyCount;
 
@@ -4181,13 +4430,13 @@
         modal.innerHTML =
           '<div class="modal" style="max-width:540px;">' +
             '<div class="modal-header">' +
-              '<h3><i class="fa-solid fa-truck"></i> تأكيد الإرسال إلى Ecotrack</h3>' +
+              '<h3><i class="fa-solid fa-truck"></i> إضافة إلى Ecotrack</h3>' +
               '<button class="modal-close" onclick="ecotrackClosePushModal()"><i class="fa-solid fa-xmark"></i></button>' +
             '</div>' +
             '<div class="modal-body">' +
               '<div style="background:linear-gradient(135deg, rgba(108,92,231,.08), rgba(255,107,129,.08)); padding:16px; border-radius:12px; margin-bottom:20px; border-right:4px solid var(--secondary);">' +
                 '<div style="font-size:.95rem; font-weight:800; color:var(--text); margin-bottom:10px;">' +
-                  '<i class="fa-solid fa-check-circle" style="color:var(--success);"></i> سيتم إرسال <strong style="color:var(--primary); font-size:1.15rem;">' + ids.length + '</strong> طلب إلى Ecotrack' +
+                  '<i class="fa-solid fa-check-circle" style="color:var(--success);"></i> ستُضاف إلى Ecotrack — عدد الطلبات: <strong style="color:var(--primary); font-size:1.15rem;">' + ids.length + '</strong>' +
                 '</div>' +
                 '<div style="font-size:.85rem; color:var(--text-gray); line-height:1.9; background:rgba(255,255,255,.5); padding:10px 12px; border-radius:8px;">' +
                   (homeCount > 0 ? '🏠 <strong style="color:var(--success);">' + homeCount + '</strong> طلب توصيل للمنزل<br>' : '') +
@@ -4204,13 +4453,13 @@
                   '<option value="stopdesk"' + (currentDefault === 'stopdesk' ? ' selected' : '') + '>📦 التوصيل للوكالة (Stop Desk)</option>' +
                 '</select>' +
               '</div>' +
-              '<div style="margin-top:16px; padding:12px 14px; background:rgba(231,76,60,.06); border-radius:8px; border-right:3px solid var(--danger); font-size:.8rem; color:var(--text-gray); line-height:1.8;">' +
-                '<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger);"></i> <strong style="color:var(--danger);">تنبيه:</strong> لا يمكن التراجع. سيتم إنشاء ' + ids.length + ' شحنة.' +
+              '<div style="margin-top:16px; font-size:.82rem; color:var(--text-gray); line-height:1.8;">' +
+                '<i class="fa-solid fa-circle-info"></i> بعد الإضافة تطبع الملصق ووثيقة التسليم وتؤكد الإرسال من قسم الشحن. يمكنك حذف الطرد ما دام إرساله غير مؤكد.' +
               '</div>' +
             '</div>' +
             '<div class="modal-footer">' +
               '<button class="btn btn-outline" onclick="ecotrackClosePushModal()"><i class="fa-solid fa-xmark"></i> إلغاء</button>' +
-              '<button class="btn btn-success" onclick="ecotrackConfirmPush()" id="ecotrackConfirmPushBtn"><i class="fa-solid fa-truck"></i> نعم، أرسل الآن</button>' +
+              '<button class="btn btn-success" onclick="ecotrackConfirmPush()" id="ecotrackConfirmPushBtn"><i class="fa-solid fa-truck"></i> إضافة الآن</button>' +
             '</div>' +
           '</div>';
         document.body.appendChild(modal);
@@ -4229,26 +4478,21 @@
         var deliveryType = document.getElementById('ecotrackPushDefaultType').value;
         var btn = document.getElementById('ecotrackConfirmPushBtn');
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الإرسال...';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الإضافة...';
         try {
-          var res = await apiJSON('/api/shipping/push-to-ecotrack', {
-            method: 'POST',
-            body: JSON.stringify({ orderIds: ids, deliveryType: deliveryType })
-          });
+          const r = await runParcels('/api/shipping/push-to-ecotrack', ids, { deliveryType }, (n) => { btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${n} من ${ids.length}...`; });
           window.ecotrackClosePushModal();
-          showToast(res.created ? `تم إنشاء ${res.created} شحنة${res.failed ? ` (فشل ${res.failed})` : ''}` : 'لم تُرسل أي شحنة', res.created ? 'success' : 'error');
-          ids.forEach(id => selectedOrders.delete(id));
-          if (res.errors?.length) {
-            const lines = res.errors.map(e => `• ${e.displayId || e.orderId}: ${e.error}`).join('\n');
-            setTimeout(() => alert('طلبات لم تُرسل:\n\n' + lines), 400);
-          }
+          ids.forEach(id => { selectedOrders.delete(id); shipView.selected.delete(id); });
           await refreshOrders();
           renderOrdersView();
+          if (r.done.length) { switchView('shipping'); setShipStage('ready', r.done); } // الخطوة التالية: الملصق ثم التأكيد
+          showToast(r.done.length ? `أُضيف إلى Ecotrack ✓ (${r.done.length})` : 'لم يُضف أي طلب', r.done.length ? 'success' : 'error');
+          showParcelErrors('طلبات لم تُضف:', r.errors);
         } catch (err) {
           showToast('فشل الإرسال: ' + err.message, 'error');
         } finally {
           btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-truck"></i> نعم، أرسل الآن';
+          btn.innerHTML = '<i class="fa-solid fa-truck"></i> إضافة الآن';
         }
       };
 

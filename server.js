@@ -8,11 +8,8 @@ const cloudinary = require('cloudinary').v2;
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
-// تُحمَّل عند استعمالها فقط: أي مشكلة في مكتبة الشحن لا توقف المتجر كله
-function getDzship() {
-  const lib = require('dzship');
-  return lib.default || lib;
-}
+const ecotrack = require('./ecotrack');
+const findCommune = require('./ecotrack-communes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -282,7 +279,7 @@ async function sanitizeStaleOldRefs() {
 // ============================================================
 // تجهيز الجداول يتطلب مئات الأوامر، لذلك يُنفَّذ مرة واحدة لكل إصدار وليس عند كل تشغيل.
 // ⚠️ ارفع هذا الرقم كلما أضفت جدولاً أو عموداً جديداً في initDB
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 async function runBatch(statements) {
   if (statements.length) await db.batch(statements, 'write');
@@ -477,6 +474,7 @@ async function initDB() {
       shipping_raw TEXT,
       shipping_checked_at TEXT,
       shipping_notified TEXT,
+      shipping_sent_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL
@@ -667,7 +665,8 @@ async function initDB() {
     ['orders', 'client_ref', 'TEXT'],
     ['orders', 'shipping_raw', 'TEXT'],
     ['orders', 'shipping_checked_at', 'TEXT'],
-    ['orders', 'shipping_notified', 'TEXT']
+    ['orders', 'shipping_notified', 'TEXT'],
+    ['orders', 'shipping_sent_at', 'TEXT']
   ];
   for (const [table, column, type] of newColumns) {
     try {
@@ -2204,7 +2203,7 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
         discount: o.discount, total: o.total, status: o.status, notes: o.notes, adminNotes: o.admin_notes,
         trackingNumber: o.tracking_number || null,
         shippingStatus: o.shipping_status || null, shippingRaw: o.shipping_raw || null,
-        shippingCheckedAt: toIso(o.shipping_checked_at) || null,
+        shippingCheckedAt: toIso(o.shipping_checked_at) || null, shippingSentAt: toIso(o.shipping_sent_at) || null,
         deliveredAt: o.status === 'delivered' ? deliveredAt.get(o.id) || null : null,
         createdAt: toIso(o.created_at), updatedAt: toIso(o.updated_at),
         items: (itemsOf.get(o.id) || []).map(r => ({
@@ -2287,241 +2286,206 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 app.post('/api/shipping/test-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
   const { token } = req.body || {};
   if (!token) return res.status(400).json({ error: 'Token مفقود' });
-
   try {
-    const shipping = getDzship()('abdelivery', { token });
-    await shipping.desks(16);
+    await ecotrack(String(token).trim()).check();
     res.json({ message: 'الاتصال ناجح ✓ — Token صحيح' });
   } catch (err) {
-    console.error('Ecotrack test error:', err.message);
     await logError(err, req, 'ecotrack-test');
-    res.status(400).json({ error: 'Token غير صحيح: ' + err.message });
+    res.status(400).json({ error: err.message });
   }
 });
 
-app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
-  const { orderIds, deliveryType: requestDeliveryType } = req.body || {};
-  if (!Array.isArray(orderIds) || orderIds.length === 0) {
-    return res.status(400).json({ error: 'لا توجد طلبات محددة' });
-  }
+async function readEcotrackToken() {
+  return String((await db.execute("SELECT value FROM settings WHERE key = 'ecotrackToken'")).rows[0]?.value || '').trim();
+}
+const NO_TOKEN = 'إعدادات Ecotrack غير مهيأة — أضف الـ Token من لوحة التحكم';
+// طرد انتهى أمره عند شركة التوصيل: يمكن إرسال الطلب من جديد
+const RESENDABLE = ['returned', 'cancelled', 'removed'];
+const MAX_PARCELS = 20; // في المرة الواحدة: حد Ecotrack 50 طلباً في الدقيقة
 
-  const settingsRes = await db.execute('SELECT key, value FROM settings');
-  const settings = {};
-  for (const row of settingsRes.rows) settings[row.key] = row.value;
-
-  const token = settings.ecotrackToken;
-  if (!token) {
-    return res.status(400).json({ error: 'إعدادات Ecotrack غير مهيأة — أضف الـ Token من لوحة التحكم' });
-  }
-
-  const defaultDeliveryType = requestDeliveryType || settings.ecotrackDeliveryType || 'home';
-
-  let dzship, shipping;
+// يقرأ الطلبات المختارة ويطبّق عليها عملاً، والخطأ في طلب لا يوقف الباقي
+async function eachOrder(req, res, type, work) {
+  const ids = [...new Set([].concat(req.body?.orderIds || []).map(String))];
+  if (!ids.length) return res.status(400).json({ error: 'لا توجد طلبات محددة' });
+  if (ids.length > MAX_PARCELS) return res.status(400).json({ error: `اختر ${MAX_PARCELS} طلباً على الأكثر في المرة الواحدة` });
+  const result = { success: false, done: 0, failed: 0, errors: [], tracking: [] };
   try {
-    dzship = getDzship();
-    shipping = dzship('abdelivery', { token });
-  } catch (err) {
-    await logError(err, req, 'ecotrack-push');
-    return res.status(500).json({ error: 'تعذّر تشغيل مكتبة الشحن: ' + err.message });
-  }
-  const result = { success: false, created: 0, failed: 0, errors: [], tracking: [] };
-  const desksCache = {};
-  const communesCache = {};
-
-  const normalizeCommune = (s) => String(s || '').toLowerCase().trim()
-    .replace(/[أإآٱ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[^a-z0-9\u0600-\u06FF]/g, '');
-
-  for (const orderNumber of orderIds) {
-    let displayId = orderNumber;
-    try {
-      const orderRes = await db.execute({
-        sql: 'SELECT * FROM orders WHERE order_number = ?', args: [orderNumber]
-      });
-      if (orderRes.rows.length === 0) {
-        result.failed++;
-        result.errors.push({ orderId: orderNumber, error: 'الطلب غير موجود' });
-        continue;
-      }
-      const o = orderRes.rows[0];
-      displayId = `ORD-${o.id}`;
-
-      // طرد رجع أو أُلغي عند شركة التوصيل يمكن إرساله من جديد، وغير ذلك لا يُرسل مرتين
-      if (o.tracking_number && !['returned', 'cancelled'].includes(o.shipping_status)) {
-        result.failed++;
-        result.errors.push({ orderId: orderNumber, displayId, error: 'تم إرسال الطلب مسبقاً (رقم التتبع: ' + o.tracking_number + ')' });
-        continue;
-      }
-
-      if (o.status === 'cancelled') throw new Error('الطلب ملغى — غيّر حالته أولاً قبل إرساله للتوصيل');
-
-      const itemsRes = await db.execute({
-        sql: 'SELECT * FROM order_items WHERE order_id = ?', args: [o.id]
-      });
-      const items = itemsRes.rows;
-
-      const phone = cleanPhone(o.phone1);
-      if (!/^0[567]\d{8}$/.test(phone)) {
-        throw new Error('رقم هاتف غير صالح (يجب أن يبدأ بـ 05/06/07 ومكون من 10 أرقام)');
-      }
-
-      const wilayaRes = await db.execute({
-        sql: 'SELECT code FROM wilayas WHERE name = ?', args: [o.wilaya]
-      });
-      const wilayaCode = wilayaRes.rows[0]?.code;
-      if (!wilayaCode) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
-
-      const finalDeliveryType = o.delivery_method === 'agency' ? 'stopdesk' : defaultDeliveryType;
-      const wCode = parseInt(wilayaCode, 10);
-
-      if (!communesCache[wCode]) {
-        const raw = await dzship.communes(wCode);
-        const arr = Array.isArray(raw) ? raw : (raw.communes || raw.data || []);
-        communesCache[wCode] = arr;
-      }
-      const target = normalizeCommune(o.municipality);
-      let commune = communesCache[wCode].find(c =>
-        Object.values(c).some(v => typeof v === 'string' && normalizeCommune(v) === target));
-
-      if (!commune) {
-        const raw2 = await dzship.communes({ q: o.municipality, wilaya: wCode });
-        const arr2 = Array.isArray(raw2) ? raw2 : (raw2.communes || raw2.data || []);
-        commune = arr2[0];
-      }
-      if (!commune) throw new Error('البلدية غير موجودة في قائمة EcoTrack: ' + o.municipality);
-      const communeName = commune.name || commune.communeName || commune.nameFr;
-
-      const orderPayload = {
-        recipient: {
-          fullName: ((o.first_name || '') + ' ' + (o.last_name || '')).trim(),
-          phone: phone,
-          wilayaCode: wCode,
-          communeName: communeName,
-          addressLine: o.address || ''
-        },
-        deliveryType: finalDeliveryType,
-        productList: items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج',
-        codAmount: parseFloat(o.total) || 0,
-        reference: o.order_number,
-        weightKg: 0.5,
-        notes: o.admin_notes || ''
-      };
-
-      if (finalDeliveryType === 'stopdesk') {
-        if (!desksCache[wilayaCode]) {
-          try {
-            let desksResp = null;
-            if (typeof shipping.listStopDesks === 'function') {
-              desksResp = await shipping.listStopDesks({ wilayaCode: parseInt(wilayaCode, 10) });
-            } else if (typeof shipping.getStopDesks === 'function') {
-              desksResp = await shipping.getStopDesks({ wilayaCode: parseInt(wilayaCode, 10) });
-            } else if (typeof shipping.desks === 'function') {
-              desksResp = await shipping.desks(parseInt(wilayaCode, 10));
-            }
-            const list = Array.isArray(desksResp)
-              ? desksResp
-              : (desksResp?.desks || desksResp?.data || []);
-            desksCache[wilayaCode] = list;
-          } catch (e) {
-            console.warn(`[Ecotrack] Could not fetch desks for wilaya ${wilayaCode}:`, e.message);
-            desksCache[wilayaCode] = [];
-          }
-        }
-
-        const desksList = desksCache[wilayaCode] || [];
-        const tn = normalizeCommune(communeName);
-        const found = desksList.find(d =>
-          normalizeCommune(d.communeName) === tn || normalizeCommune(d.name) === tn);
-        if (!found || !found.id) {
-          throw new Error('لا توجد وكالة EcoTrack في بلدية ' + o.municipality);
-        }
-        orderPayload.stopDeskId = found.id;
-        orderPayload.communeName = found.communeName || communeName;
-      }
-
-      console.log(`[Ecotrack] Prepared order ${orderNumber}: type=${finalDeliveryType}, commune=${communeName}${orderPayload.stopDeskId ? ', stopDeskId=' + orderPayload.stopDeskId : ''}`);
-
-      let parcel;
+    const token = await readEcotrackToken();
+    if (!token) return res.status(400).json({ error: NO_TOKEN });
+    const api = ecotrack(token);
+    const { rows } = await db.execute({ sql: `SELECT * FROM orders WHERE order_number IN (${ids.map(() => '?').join(', ')})`, args: ids });
+    const orders = new Map(rows.map(o => [o.order_number, o]));
+    for (const id of ids) {
+      const o = orders.get(id);
       try {
-        parcel = await shipping.createOrder(orderPayload);
-      } catch (apiErr) {
-        const rawErr = {
-          name: apiErr?.name,
-          message: apiErr?.message,
-          status: apiErr?.response?.status || apiErr?.status || apiErr?.statusCode || null,
-          responseData: apiErr?.response?.data || apiErr?.response?.body || apiErr?.body || null,
-          cause: apiErr?.cause ? (apiErr.cause.message || apiErr.cause) : null,
-          details: apiErr?.details || apiErr?.errors || null,
-          ownProps: Object.getOwnPropertyNames(apiErr || {}).reduce((acc, k) => {
-            acc[k] = apiErr[k];
-            return acc;
-          }, {})
-        };
-        console.error(`[Ecotrack] API error for ${orderNumber}:`, apiErr?.message);
-        console.error('[Ecotrack] details:', JSON.stringify({
-          status: apiErr.status, code: apiErr.code, fields: apiErr.fields, message: apiErr.message
-        }));
-        console.error('[Ecotrack] rawErr:', JSON.stringify(rawErr, null, 2));
-        await logError(apiErr, req, 'ecotrack-push', { orderNumber, payload: orderPayload });
-        throw apiErr;
+        if (!o) throw new Error('الطلب غير موجود');
+        result.tracking.push({ orderId: id, tracking: await work(api, o, ids) });
+        result.done++;
+      } catch (err) {
+        result.failed++;
+        result.errors.push({ orderId: id, displayId: o ? `ORD-${o.id}` : id, error: err.message });
+        await logError(err, req, type, { orderNumber: id });
+        if (['bad_token', 'rate_limited'].includes(err.code)) { // الباقي سيفشل لنفس السبب
+          for (const rest of ids.slice(ids.indexOf(id) + 1)) {
+            result.failed++;
+            result.errors.push({ orderId: rest, displayId: orders.has(rest) ? `ORD-${orders.get(rest).id}` : rest, error: err.message });
+          }
+          break;
+        }
       }
-
-      console.log(`[Ecotrack] Success response for ${orderNumber}:`, JSON.stringify(parcel));
-
-      const trackingNum = parcel.trackingNumber || parcel.tracking_number || parcel.TrackingNumber || parcel.tracking || '';
-      if (!trackingNum) {
-        console.warn(`[Ecotrack] No tracking number in response for ${orderNumber}`);
-      }
-
-      // ✅ تحديث واحد فقط: رقم التتبع + حالة الشحن + تحويل حالة الطلب إلى "قيد التوصيل"
-      await db.execute({
-        sql: "UPDATE orders SET tracking_number = ?, shipping_status = 'created', shipping_raw = NULL, shipping_checked_at = NULL, shipping_notified = NULL, status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ?",
-        args: [trackingNum, o.id]
-      });
-
-      // ✅ إضافة سجل في تاريخ الحالة
-      await db.execute({
-        sql: `INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, ?, ?)`,
-        args: [o.id, 'out_for_delivery', req.user.user_id, 'تغيير تلقائي بعد الإرسال إلى Ecotrack']
-      });
-
-      await logAction(req.user.username, 'إرسال إلى Ecotrack',
-        `تم إرسال الطلب ${orderNumber} — رقم التتبع: ${trackingNum}`);
-
-      result.created++;
-      result.tracking.push({ orderId: orderNumber, tracking: trackingNum });
-    } catch (err) {
-      console.error(`Ecotrack push [${orderNumber}] error:`, err.message);
-      await logError(err, req, 'ecotrack-push', { orderNumber });
-      result.failed++;
-      result.errors.push({ orderId: orderNumber, displayId, error: err.message });
     }
+    result.success = result.done > 0;
+    result.created = result.done;
+    res.json(result);
+  } catch (err) {
+    await logError(err, req, type);
+    res.status(500).json({ error: err.message });
   }
+}
+const addHistory = (o, status, req, note) => ({
+  sql: 'INSERT INTO order_status_history (order_id, status, changed_by_user_id, note) VALUES (?, ?, ?, ?)', args: [o.id, status, req.user.user_id, note]
+});
 
-  result.success = result.created > 0;
-  res.json(result);
+// 1) إضافة الطرد إلى Ecotrack: يبقى "جاهزاً للإرسال" حتى يُؤكَّد
+app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
+  const wilayaCodes = new Map((await db.execute('SELECT name, code FROM wilayas').catch(() => ({ rows: [] }))).rows.map(w => [w.name, Number(w.code)]));
+  const homeAsDesk = req.body?.deliveryType === 'stopdesk';
+  let waiting = null;
+  return eachOrder(req, res, 'ecotrack-push', async (api, o) => {
+    if (o.tracking_number && !RESENDABLE.includes(o.shipping_status)) throw new Error(`تم إرسال الطلب مسبقاً (رقم التتبع: ${o.tracking_number})`);
+    if (o.status === 'cancelled') throw new Error('الطلب ملغى — غيّر حالته أولاً قبل إرساله للتوصيل');
+    if (o.status === 'delivered') throw new Error('الطلب مُسلَّم — غيّر حالته أولاً قبل إرساله من جديد');
+    const phone = cleanPhone(o.phone1), phone2 = cleanPhone(o.phone2 || '');
+    if (!/^0[567]\d{8}$/.test(phone)) throw new Error('رقم هاتف غير صالح (يجب أن يبدأ بـ 05/06/07 ومكون من 10 أرقام)');
+    const wilaya = wilayaCodes.get(o.wilaya);
+    if (!wilaya) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
+    const commune = findCommune(wilaya, o.municipality);
+    if (!commune) throw new Error('البلدية غير موجودة في قائمة Ecotrack: ' + o.municipality);
+    const toDesk = o.delivery_method === 'agency' || homeAsDesk;
+    if (toDesk && !commune.hasDesk) throw new Error('لا توجد وكالة لشركة التوصيل في بلدية ' + o.municipality);
+
+    // نحجز الطلب أولاً: ضغطتان في نفس اللحظة لا تنشئان طردين
+    const claim = await db.execute({
+      sql: `UPDATE orders SET shipping_status = 'sending', shipping_checked_at = datetime('now')
+            WHERE id = ? AND tracking_number IS ? AND shipping_status IS ?
+              AND (shipping_status IS NOT 'sending' OR shipping_checked_at < datetime('now', '-1 minutes'))`,
+      args: [o.id, o.tracking_number, o.shipping_status]
+    });
+    if (!claim.rowsAffected) throw new Error('هذا الطلب يُرسل الآن، انتظر قليلاً');
+    let tracking;
+    try {
+      if (!waiting) waiting = await api.waiting().catch(e => { if (e.code === 'bad_token') throw e; return new Map(); });
+      const { rows: items } = await db.execute({ sql: 'SELECT product_name, quantity FROM order_items WHERE order_id = ?', args: [o.id] });
+      tracking = waiting.get(o.order_number) || await api.create({
+        reference: o.order_number,
+        nom_client: `${o.first_name || ''} ${o.last_name || ''}`.trim().slice(0, 255),
+        telephone: phone,
+        ...(/^0\d{8,9}$/.test(phone2) && phone2 !== phone ? { telephone_2: phone2 } : {}),
+        adresse: String(o.address || o.municipality).slice(0, 255),
+        commune: commune.name,
+        code_wilaya: wilaya,
+        montant: Number(o.total) || 0,
+        produit: (items.map(i => `${i.product_name} x${i.quantity}`).join(', ') || 'منتج').slice(0, 255),
+        ...(o.admin_notes ? { remarque: String(o.admin_notes).slice(0, 255) } : {}),
+        type: 1,
+        stop_desk: toDesk ? 1 : 0
+      });
+    } catch (err) {
+      await db.execute({ sql: "UPDATE orders SET shipping_status = ? WHERE id = ? AND shipping_status = 'sending'", args: [o.shipping_status === 'sending' ? null : o.shipping_status, o.id] });
+      if (err.code === 'no_answer') err.message = 'لم يصل رد من Ecotrack. تحقق في موقعهم: إذا لم تجد الطرد أعد الإرسال';
+      throw err;
+    }
+    await runBatch([
+      { sql: `UPDATE orders SET tracking_number = ?, shipping_status = 'ready', shipping_raw = NULL, shipping_checked_at = NULL, shipping_notified = NULL,
+                shipping_sent_at = datetime('now'), status = 'confirmed', updated_at = datetime('now') WHERE id = ?`, args: [tracking, o.id] },
+      addHistory(o, 'confirmed', req, 'أُضيف إلى Ecotrack وينتظر تأكيد الإرسال')
+    ]);
+    await logAction(req.user.username, 'إرسال إلى Ecotrack', `أُضيف الطلب ${o.order_number} — رقم التتبع: ${tracking}`);
+    return tracking;
+  });
+});
+
+const requireReady = (o) => {
+  if (!o.tracking_number) throw new Error('الطلب لم يُضف إلى Ecotrack بعد');
+  if (o.shipping_status !== 'ready') throw new Error('هذا الطرد ليس في مرحلة "جاهز للإرسال"');
+};
+
+// 2) تأكيد الإرسال: بعده لا يمكن تعديل الطرد ولا حذفه
+app.post('/api/shipping/ship', authMiddleware, adminMiddleware, (req, res) => eachOrder(req, res, 'ecotrack-ship', async (api, o) => {
+  requireReady(o);
+  if (o.status === 'cancelled') throw new Error('الطلب ملغى: احذف الطرد بدل إرساله');
+  try { await api.ship(o.tracking_number); }
+  catch (err) {
+    if (['bad_token', 'rate_limited'].includes(err.code)) throw err;
+    // ربما أُكّد فعلاً (من موقع Ecotrack، أو ضاع الرد): الحالة عندهم هي التي تحسم
+    const now = await api.states([o.tracking_number]).then(m => m.get(o.tracking_number)).catch(() => null);
+    if (!now || now instanceof Error || ['ready', 'unknown', 'cancelled'].includes(now.status)) throw err;
+  }
+  await runBatch([
+    { sql: `UPDATE orders SET shipping_status = 'created', shipping_raw = NULL, shipping_checked_at = datetime('now'),
+              status = CASE WHEN status IN ('pending', 'confirmed') THEN 'out_for_delivery' ELSE status END, updated_at = datetime('now')
+            WHERE id = ? AND tracking_number = ?`, args: [o.id, o.tracking_number] },
+    addHistory(o, 'out_for_delivery', req, 'تأكيد الإرسال في Ecotrack')
+  ]);
+  await logAction(req.user.username, 'تأكيد إرسال طرد', `الطلب ${o.order_number} — رقم التتبع: ${o.tracking_number}`);
+  return o.tracking_number;
+}));
+
+// 3) حذف طرد لم يؤكَّد إرساله: الطلب يبقى في المتجر ويمكن إرساله من جديد
+app.post('/api/shipping/remove', authMiddleware, adminMiddleware, (req, res) => eachOrder(req, res, 'ecotrack-remove', async (api, o) => {
+  requireReady(o);
+  try { await api.remove(o.tracking_number); }
+  catch (err) { if (err.code !== 'not_found') throw err; }
+  await db.execute({
+    sql: `UPDATE orders SET tracking_number = NULL, shipping_status = NULL, shipping_raw = NULL, shipping_checked_at = NULL, shipping_sent_at = NULL,
+            status = CASE WHEN status = 'out_for_delivery' THEN 'confirmed' ELSE status END, updated_at = datetime('now') WHERE id = ? AND tracking_number = ?`,
+    args: [o.id, o.tracking_number]
+  });
+  await logAction(req.user.username, 'حذف طرد من Ecotrack', `الطلب ${o.order_number} — رقم التتبع: ${o.tracking_number}`);
+  return o.tracking_number;
+}));
+
+// 4) الملصقات في ملف PDF واحد: صفحة لكل طرد، بالحجم المختار في حساب Ecotrack
+app.post('/api/shipping/labels', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const ids = [...new Set([].concat(req.body?.orderIds || []).map(String))];
+    if (!ids.length) return res.status(400).json({ error: 'لا توجد طلبات محددة' });
+    if (ids.length > MAX_PARCELS) return res.status(400).json({ error: `اختر ${MAX_PARCELS} طلباً على الأكثر في المرة الواحدة` });
+    const token = await readEcotrackToken();
+    if (!token) return res.status(400).json({ error: NO_TOKEN });
+    const { rows } = await db.execute({ sql: `SELECT id, order_number, tracking_number FROM orders WHERE order_number IN (${ids.map(() => '?').join(', ')})`, args: ids });
+    const orders = ids.map(id => rows.find(o => o.order_number === id)).filter(o => o?.tracking_number);
+    if (!orders.length) return res.status(400).json({ error: 'أضف الطلب إلى Ecotrack أولاً حتى يكون له ملصق' });
+    const api = ecotrack(token), files = [];
+    for (let i = 0; i < orders.length; i += 5) {
+      files.push(...await Promise.all(orders.slice(i, i + 5).map(o => api.label(o.tracking_number).catch(e => { e.message = `ORD-${o.id}: ${e.message}`; throw e; }))));
+    }
+    let pdf = files[0];
+    if (files.length > 1) {
+      const { PDFDocument } = require('pdf-lib');
+      const all = await PDFDocument.create();
+      for (const file of files) {
+        const one = await PDFDocument.load(file, { ignoreEncryption: true });
+        (await all.copyPages(one, one.getPageIndices())).forEach(page => all.addPage(page));
+      }
+      pdf = Buffer.from(await all.save());
+    }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(pdf);
+  } catch (err) {
+    await logError(err, req, 'ecotrack-label');
+    res.status(err.name === 'EcotrackError' ? 502 : 500).json({ error: err.message });
+  }
 });
 
 // ============================================================
 // 7.b2) ECOTRACK TRACKING — حالة الطلب تتحدث وحدها من شركة التوصيل
 // ============================================================
-const SHIPPING_FINAL = ['delivered', 'returned', 'cancelled', 'lost'];
-const SYNC_BATCH = 12;          // طرود في كل دفعة (الخدمة تسمح بـ 60 في الدقيقة)
+const SHIPPING_FINAL = ['delivered', 'returned', 'cancelled', 'lost', 'removed'];
+const SYNC_BATCH = 12;          // طرود في كل دفعة (Ecotrack يسمح بـ 50 سؤالاً في الدقيقة)
 const SYNC_EVERY_MINUTES = 10;  // لا نسأل عن نفس الطرد أكثر من مرة كل 10 دقائق
 
-// بعد التسليم تنتقل شركة التوصيل إلى حالات الدفع ("مدفوع"...)، والطرد يبقى مُسلَّماً
-function readParcel(track) {
-  const events = Array.isArray(track?.events) ? track.events : [];
-  const last = events[events.length - 1] || {};
-  const raw = String(last.rawStatus || last.description || '').slice(0, 120);
-  let status = String(track?.status || 'unknown');
-  const handedOver = events.filter(e => e.status === 'delivered').pop();
-  if (status === 'unknown' && handedOver) status = 'delivered';
-  if (status === 'unknown' && /^(livr[ée]d?|encaiss[ée]d?|pay[ée]d?|paiements?)(?![a-zà-ÿ])/i.test(raw.trim())) status = 'delivered';
-  return { status, raw, at: (handedOver || last).timestamp };
-}
 // تاريخ التسليم كما سجلته شركة التوصيل، أو الآن إذا كان غير منطقي
 function deliveryTime(value, orderCreatedAt) {
   const t = new Date(value || NaN).getTime(), created = new Date(toIso(orderCreatedAt)).getTime();
@@ -2531,8 +2495,7 @@ function deliveryTime(value, orderCreatedAt) {
 
 async function syncShipping(force) {
   const result = { configured: true, checked: 0, failed: 0, remaining: 0, delivered: [], returned: [], error: null };
-  const tokenRes = await db.execute("SELECT value FROM settings WHERE key = 'ecotrackToken'");
-  const token = tokenRes.rows[0]?.value;
+  const token = await readEcotrackToken();
   if (!token) return { ...result, configured: false };
 
   const due = await db.execute({
@@ -2552,11 +2515,26 @@ async function syncShipping(force) {
     args: due.rows.map(o => o.id)
   });
 
-  const shipping = getDzship()({ courier: 'abdelivery', credentials: { token }, timeoutMs: 8000 });
+  let states;
+  try { states = await ecotrack(token).states(due.rows.map(o => o.tracking_number)); }
+  catch (e) { return { ...result, failed: due.rows.length, error: e.message }; }
   await Promise.all(due.rows.map(async (o) => {
     try {
-      const parcel = readParcel(await shipping.track(o.tracking_number));
+      let parcel = states.get(o.tracking_number);
+      // حذفه أحد من موقع Ecotrack، أو حذفه Ecotrack لأنه بقي شهراً دون تأكيد
+      if (parcel?.code === 'not_found' && o.shipping_status === 'ready') parcel = { status: 'removed', raw: 'لم يعد موجوداً في Ecotrack' };
+      if (!parcel || parcel instanceof Error) throw parcel || new Error('لا توجد معلومات عن الطرد');
       result.checked++;
+      // أُكّد إرساله من موقع Ecotrack مباشرة
+      if (!['ready', 'removed', 'cancelled', 'unknown'].includes(parcel.status)) {
+        const shipped = await db.execute({
+          sql: "UPDATE orders SET status = 'out_for_delivery', updated_at = datetime('now') WHERE id = ? AND tracking_number = ? AND shipping_status = 'ready' AND status IN ('pending', 'confirmed')",
+          args: [o.id, o.tracking_number]
+        });
+        if (shipped.rowsAffected) await db.execute({
+          sql: "INSERT INTO order_status_history (order_id, status, note) VALUES (?, 'out_for_delivery', 'تحديث تلقائي من Ecotrack')", args: [o.id]
+        });
+      }
       if (parcel.status === 'delivered') {
         // الشرط داخل الأمر نفسه: لا يُسجَّل التسليم مرتين ولا نغيّر طلباً ألغاه الأدمن في هذه اللحظة
         const upd = await db.execute({
@@ -2573,14 +2551,15 @@ async function syncShipping(force) {
         result.delivered.push({ displayId: `ORD-${o.id}`, subtotal: Number(o.subtotal) || 0 });
       } else {
         await db.execute({
-          sql: 'UPDATE orders SET shipping_status = ?, shipping_raw = ? WHERE id = ? AND tracking_number = ?',
-          args: [parcel.status, parcel.raw || null, o.id, o.tracking_number]
+          // إذا تغيّرت الحالة عندنا أثناء السؤال (أُكّد الإرسال مثلاً) فالجواب قديم
+          sql: 'UPDATE orders SET shipping_status = ?, shipping_raw = ? WHERE id = ? AND tracking_number = ? AND shipping_status IS ?',
+          args: [parcel.status, parcel.raw || null, o.id, o.tracking_number, o.shipping_status]
         });
         if (parcel.status === 'returned') result.returned.push({ displayId: `ORD-${o.id}` });
       }
     } catch (e) {
       result.failed++;
-      result.error = e.code === 'rate_limited' ? 'خدمة التتبع مشغولة، ستُعاد المحاولة بعد قليل' : e.message;
+      result.error = e.message;
       console.warn(`[Ecotrack] track ORD-${o.id}:`, e.message);
     }
   }));
@@ -2666,29 +2645,10 @@ app.post('/api/shipping/sync', authMiddleware, async (req, res) => {
 // ============================================================
 app.get('/api/shipping/list-desks', authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const tokenRes = await db.execute({ sql: "SELECT value FROM settings WHERE key = 'ecotrackToken'", args: [] });
-    const token = tokenRes.rows[0]?.value;
+    const token = await readEcotrackToken();
     if (!token) return res.status(400).json({ error: 'أضف التوكن أولاً' });
-
-    const wilayaCode = parseInt(req.query.wilaya) || 16;
-    const shipping = getDzship()('abdelivery', { token });
-
-    let desks;
-    if (typeof shipping.listStopDesks === 'function') {
-      desks = await shipping.listStopDesks({ wilayaCode });
-    } else if (typeof shipping.getStopDesks === 'function') {
-      desks = await shipping.getStopDesks({ wilayaCode });
-    } else if (typeof shipping.desks === 'function') {
-      desks = await shipping.desks(wilayaCode);
-    } else {
-      return res.status(500).json({ error: 'دالة جلب الوكالات غير متوفرة في هذا الإصدار' });
-    }
-
-    res.json({ success: true, wilaya: wilayaCode, desks });
-  } catch (err) {
-    console.error('List desks error:', err);
-    res.status(500).json({ error: err.message });
-  }
+    res.json({ success: true, desks: await ecotrack(token).desks() });
+  } catch (err) { res.status(502).json({ error: err.message }); }
 });
 
 // ============================================================
@@ -3017,15 +2977,15 @@ app.post('/api/trash/:id/restore', authMiddleware, adminMiddleware, async (req, 
         sql: `INSERT INTO orders
           (order_number, customer_id, first_name, last_name, phone1, phone2, wilaya, municipality, address,
            delivery_method, delivery_cost, subtotal, discount, coupon_code, total, status, notes, admin_notes, created_at,
-           tracking_number, shipping_status, client_ref)
-          VALUES (?, (SELECT id FROM customers WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           tracking_number, shipping_status, shipping_sent_at, client_ref)
+          VALUES (?, (SELECT id FROM customers WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           orderNumber, data.customer_id || null, data.first_name, data.last_name, data.phone1, data.phone2,
           data.wilaya, data.municipality, data.address, data.delivery_method || 'home', data.delivery_cost || 0,
           data.subtotal || 0, data.discount || 0, data.coupon_code ?? null, data.total || 0,
           data.status || 'pending', data.notes ?? null, data.admin_notes ?? null,
           data.created_at || new Date().toISOString(),
-          data.tracking_number ?? null, data.shipping_status ?? null, data.client_ref ?? null
+          data.tracking_number ?? null, data.shipping_status ?? null, data.shipping_sent_at ?? null, data.client_ref ?? null
         ]
       });
       const newOrderId = Number(orderRes.lastInsertRowid);
