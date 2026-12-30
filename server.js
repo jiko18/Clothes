@@ -834,7 +834,6 @@ async function initDB() {
     ['telegramExtraChatIds', '[]'],
     ['logo', ''],
     ['ecotrackToken', ''],
-    ['ecotrackDeliveryType', 'home'],
   ];
   for (const [k, v] of settingsSeeds) {
     try {
@@ -2205,15 +2204,18 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
     const args = [];
     if (status && status !== 'all') { sql += ' WHERE status = ?'; args.push(status); }
     sql += ' ORDER BY created_at DESC, id DESC';
-    const [result, allItems, deliveries] = await db.batch([
+    const [result, allItems, deliveries, wilayas] = await db.batch([
       { sql, args },
       'SELECT * FROM order_items ORDER BY id',
-      "SELECT order_id, MAX(created_at) AS at FROM order_status_history WHERE status = 'delivered' GROUP BY order_id"
+      "SELECT order_id, MAX(created_at) AS at FROM order_status_history WHERE status = 'delivered' GROUP BY order_id",
+      'SELECT name, code FROM wilayas'
     ], 'read');
+    const wilayaCodes = new Map(wilayas.rows.map(w => [w.name, w.code]));
     const deliveredAt = new Map(deliveries.rows.map(d => [d.order_id, toIso(d.at)]));
     const itemsOf = groupBy(allItems.rows, 'order_id');
     const orders = [];
     for (const o of result.rows) {
+      const place = o.tracking_number ? findCommune(wilayaCodes.get(o.wilaya), o.municipality) : null; // بالفرنسية لوثيقة التسليم
       orders.push({
         id: o.id, displayId: `ORD-${o.id}`, orderId: o.order_number, firstName: o.first_name, lastName: o.last_name,
         phone1: o.phone1, phone2: o.phone2, wilaya: o.wilaya, municipality: o.municipality, address: o.address,
@@ -2222,6 +2224,7 @@ app.get('/api/orders', authMiddleware, async (req, res) => {
         trackingNumber: o.tracking_number || null,
         shippingStatus: o.shipping_status || null, shippingRaw: o.shipping_raw || null,
         shippingCheckedAt: toIso(o.shipping_checked_at) || null, shippingSentAt: toIso(o.shipping_sent_at) || null,
+        ...(place ? { courierWilaya: place.wilaya, courierCommune: place.name } : {}),
         deliveredAt: o.status === 'delivered' ? deliveredAt.get(o.id) || null : null,
         createdAt: toIso(o.created_at), updatedAt: toIso(o.updated_at),
         items: (itemsOf.get(o.id) || []).map(r => ({
@@ -2367,7 +2370,6 @@ const addHistory = (o, status, req, note) => ({
 // 1) إضافة الطرد إلى Ecotrack: يبقى "جاهزاً للإرسال" حتى يُؤكَّد
 app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, async (req, res) => {
   const wilayaCodes = new Map((await db.execute('SELECT name, code FROM wilayas').catch(() => ({ rows: [] }))).rows.map(w => [w.name, Number(w.code)]));
-  const homeAsDesk = req.body?.deliveryType === 'stopdesk';
   let waiting = null;
   return eachOrder(req, res, 'ecotrack-push', async (api, o) => {
     if (o.tracking_number && !RESENDABLE.includes(o.shipping_status)) throw new Error(`تم إرسال الطلب مسبقاً (رقم التتبع: ${o.tracking_number})`);
@@ -2379,7 +2381,7 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
     if (!wilaya) throw new Error('رمز الولاية غير موجود: ' + o.wilaya);
     const commune = findCommune(wilaya, o.municipality);
     if (!commune) throw new Error('البلدية غير موجودة في قائمة Ecotrack: ' + o.municipality);
-    const toDesk = o.delivery_method === 'agency' || homeAsDesk;
+    const toDesk = o.delivery_method === 'agency'; // كما اختار الزبون في الطلب، دون أي تغيير يدوي
     if (toDesk && !commune.hasDesk) throw new Error('لا توجد وكالة لشركة التوصيل في بلدية ' + o.municipality);
 
     // نحجز الطلب أولاً: ضغطتان في نفس اللحظة لا تنشئان طردين
@@ -2394,8 +2396,10 @@ app.post('/api/shipping/push-to-ecotrack', authMiddleware, adminMiddleware, asyn
     try {
       if (!waiting) waiting = await api.waiting().catch(e => { if (e.code === 'bad_token') throw e; return new Map(); });
       const { rows: items } = await db.execute({ sql: 'SELECT product_name, quantity FROM order_items WHERE order_id = ?', args: [o.id] });
-      tracking = waiting.get(o.order_number) || await api.create({
-        reference: o.order_number,
+      // الرقم القصير: الطويل يجعل الباركود يغطي مربع QR في الملصق
+      const reference = `ORD-${o.id}`;
+      tracking = waiting.get(`${reference}|${phone.slice(-9)}`) || await api.create({
+        reference,
         nom_client: `${o.first_name || ''} ${o.last_name || ''}`.trim().slice(0, 255),
         telephone: phone,
         ...(/^0\d{8,9}$/.test(phone2) && phone2 !== phone ? { telephone_2: phone2 } : {}),

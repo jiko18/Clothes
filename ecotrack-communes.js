@@ -59,16 +59,26 @@ const COMMUNES = {
   58: '*المنيعة=El Meniaa|حاسي الفحل=Hassi Fehal|حاسي القارة=Hassi Gara'
 };
 
+// أسماء الولايات كما في Ecotrack، مرتبة حسب رمز الولاية
+const WILAYAS = ("Adrar|Chlef|Laghouat|Oum El Bouaghi|Batna|Béjaïa|Biskra|Béchar|Blida|Bouira|Tamanrasset|Tébessa|Tlemcen|Tiaret|Tizi Ouzou|Alger|Djelfa|Jijel|Sétif|Saïda|Skikda|Sidi Bel Abbès|Annaba|Guelma|" +
+  "Constantine|Médéa|Mostaganem|M'Sila|Mascara|Ouargla|Oran|El Bayadh|Illizi|Bordj Bou Arreridj|Boumerdès|El Tarf|Tindouf|Tissemsilt|El Oued|Khenchela|Souk Ahras|Tipaza|Mila|Aïn Defla|Naâma|Aïn Témouchent|Ghardaïa|Relizane|" +
+  "Timimoun|Bordj Badji Mokhtar|Ouled Djellal|Beni Abbes|In Salah|In Guezzam|Touggourt|Djanet|El M'Ghair|El Meniaa").split('|');
+
 const plain = (name) => String(name || '').normalize('NFD').toLowerCase()
   .replace(/[\u0640\u064B-\u065F]/g, '').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^a-z0-9\u0621-\u064A]/g, '');
 
-// ترجع { name, hasDesk } أو null إذا كانت البلدية غير معروفة في هذه الولاية
+// ترجع { name, hasDesk, wilaya } أو null إذا كانت البلدية غير معروفة في هذه الولاية
+const known = new Map(); // رمز الولاية ← (الاسم ← البلدية)، تُجهَّز عند أول سؤال
 module.exports = function findCommune(wilayaCode, municipality) {
-  const wanted = plain(municipality);
-  if (!wanted) return null;
-  for (const entry of (COMMUNES[Number(wilayaCode)] || '').split('|')) {
-    const [label, name] = entry.split('=');
-    if (name && [plain(label), plain(name)].includes(wanted)) return { name, hasDesk: label.startsWith('*') };
+  const code = Number(wilayaCode);
+  if (!COMMUNES[code]) return null;
+  if (!known.has(code)) {
+    const names = new Map();
+    for (const entry of COMMUNES[code].split('|')) {
+      const [label, name] = entry.split('='), commune = { name, hasDesk: label.startsWith('*'), wilaya: WILAYAS[code - 1] };
+      for (const key of [plain(label), plain(name)]) if (!names.has(key)) names.set(key, commune);
+    }
+    known.set(code, names);
   }
-  return null;
+  return known.get(code).get(plain(municipality)) || null;
 };

@@ -132,10 +132,10 @@ module.exports = function ecotrack(token) {
       if (!tracking) throw new EcotrackError('لم يرسل Ecotrack رقم التتبع. تحقق من Ecotrack قبل إعادة الإرسال', 'no_answer');
       return String(tracking);
     },
-    // طرود لم يؤكَّد إرسالها بعد: مرجع الطلب ← رقم التتبع (حتى لا نضيف نفس الطلب مرتين)
+    // طرود لم يؤكَّد إرسالها بعد: مرجع الطلب وهاتف الزبون ← رقم التتبع (حتى لا نضيف نفس الطلب مرتين)
     async waiting() {
       const data = await request(token, 'GET', 'get/orders');
-      return new Map((data?.data || []).filter(p => p?.reference && STAGES[keyOf(p.status)]?.[0] === 'ready').map(p => [String(p.reference), String(p.tracking)]));
+      return new Map((data?.data || []).filter(p => p?.reference && STAGES[keyOf(p.status)]?.[0] === 'ready').map(p => [`${p.reference}|${String(p.phone).slice(-9)}`, String(p.tracking)]));
     },
     ship: (tracking) => request(token, 'POST', 'valid/order', { query: { tracking, ask_collection: 0 } }),
     remove: (tracking) => request(token, 'DELETE', 'delete/order', { query: { tracking } }),
