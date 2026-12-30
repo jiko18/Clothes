@@ -1371,6 +1371,7 @@
       const showAll = view.type === 'category' && view.value === 'all' ? '' : `<button class="note-btn" onclick="setView('category', 'all')">عرض كل المنتجات</button>`;
       grid.innerHTML = list.length ? list.map(renderProductCard).join('')
         : `<div class="page-note"><i class="fa-solid fa-box-open"></i><p>${esc(empty)}</p>${showAll}</div>`;
+      watchCards(grid);
     }
     window.onProductsRefreshed = renderGrid;
     window.onWishlistChange = () => { if (view.type === 'favorites') renderGrid(); };

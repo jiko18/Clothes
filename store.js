@@ -51,6 +51,38 @@ function mediaHtml(url, alt, { width = 600, attrs = '', controls = false } = {})
   }
   return `<img src="${esc(sized(url, width))}" alt="${esc(alt)}" onerror="this.style.opacity=0.3" ${attrs}>`;
 }
+// تبديل الصورة دون فراغ: القديمة تبقى ظاهرة حتى تجهز الجديدة تماماً، ثم تحل محلها مباشرة
+const mediaIn = (box) => [...box.querySelectorAll('img, video')];
+function swapMedia(box, html, done = () => {}) {
+  const turn = box.mediaTurn = (box.mediaTurn || 0) + 1; // إذا ضغط الزبون على عدة ألوان بسرعة، يظهر آخرها فقط
+  const next = document.createElement('div');
+  next.innerHTML = html;
+  const sources = (el) => mediaIn(el).map(m => m.getAttribute('src')).join('\n');
+  if (sources(box) && sources(box) === sources(next)) return done(); // نفس الصورة (اختار العمر فقط): لا نلمسها
+  const put = () => { if (box.mediaTurn === turn) { box.replaceChildren(...next.childNodes); done(); } };
+  if (!mediaIn(box).length) return put();
+  Promise.all(mediaIn(next).map(m => {
+    const img = m.tagName === 'IMG' ? m : Object.assign(new Image(), { src: m.poster });
+    return img.getAttribute('src') ? img.decode().catch(() => {}) : null;
+  })).then(put);
+}
+function clearMedia(box) { box.mediaTurn = (box.mediaTurn || 0) + 1; box.replaceChildren(); }
+
+// تحميل صور الألوان الأخرى مسبقاً بهدوء، فيتبدل اللون لحظة الضغط. لا نفعل ذلك مع إنترنت ضعيف أو وضع توفير البيانات
+const warmed = new Map(); // نحتفظ بالصور نفسها حتى لا ينساها المتصفح ويطلبها من جديد
+function warmImages(urls, width = 600) {
+  const net = navigator.connection;
+  if (net?.saveData || /2g/.test(net?.effectiveType || '')) return;
+  for (const url of urls) {
+    const src = !url ? '' : isVideoUrl(url) ? videoPoster(url) : sized(url, width);
+    if (!src || src.startsWith('data:') || warmed.has(src)) continue;
+    const img = new Image();
+    warmed.set(src, img);
+    img.fetchPriority = 'low';
+    img.src = src;
+  }
+}
+const pageLoaded = new Promise(resolve => { if (document.readyState === 'complete') resolve(); else window.addEventListener('load', resolve, { once: true }); });
 
 // ==================== الإعدادات والألوان ====================
 const DEFAULT_SETTINGS = {
@@ -268,10 +300,18 @@ function renderProductCard(p) {
       </div>
     </article>`;
 }
+// البطاقات الظاهرة على الشاشة فقط
+const cardWatcher = new IntersectionObserver(entries => entries.forEach(({ isIntersecting, target }) => {
+  if (!isIntersecting) return;
+  cardWatcher.unobserve(target);
+  const p = findProduct(Number(target.dataset.id));
+  if (p) pageLoaded.then(() => warmImages(p.colors.slice(0, 8).map(coverOf)));
+}));
+function watchCards(root) { root.querySelectorAll('.product-card').forEach(card => { if (card.querySelector('.swatch:nth-child(2)')) cardWatcher.observe(card); }); }
 function refreshCard(p) {
   document.querySelectorAll(`.product-card[data-id="${p.id}"]`).forEach(card => {
     card.querySelector('.card-options').innerHTML = cardOptionsHtml(p);
-    card.querySelector('.card-media').innerHTML = mediaHtml(coverOf(p.colors[choiceOf(p).color]), p.name);
+    swapMedia(card.querySelector('.card-media'), mediaHtml(coverOf(p.colors[choiceOf(p).color]), p.name));
   });
 }
 function pickCardColor(id, index) {
@@ -530,6 +570,7 @@ function openEditModal(itemId) {
   const item = cart.find(it => it.itemId === itemId);
   if (!item) return;
   editing = { itemId, color: item.colorIndex, age: item.age };
+  clearMedia(byId('editModalMedia'));
   renderEditModal();
   byId('editModal').classList.add('show');
   lockScroll();
@@ -537,7 +578,7 @@ function openEditModal(itemId) {
 function renderEditModal() {
   const p = findProduct(cart.find(it => it.itemId === editing.itemId).productId);
   const option = p.colors[editing.color];
-  byId('editModalMedia').innerHTML = mediaHtml(coverOf(option), p.name, { attrs: 'class="edit-product-image"' });
+  swapMedia(byId('editModalMedia'), mediaHtml(coverOf(option), p.name, { attrs: 'class="edit-product-image"' }));
   byId('editModalTitle').textContent = p.name;
   byId('editModalPrice').textContent = money(p.price);
   byId('editModalColorLabel').textContent = `${p.isSet ? 'الطقم' : 'اللون'}: ${option.name}`;

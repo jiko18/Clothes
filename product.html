@@ -479,14 +479,16 @@
       category.href = `/?category=${encodeURIComponent(p.category)}`;
       byId('breadcrumbProduct').textContent = p.name;
 
-      byId('productDetailGrid').innerHTML = `
-        <div class="product-gallery">
-          <div class="main-image-wrapper" id="mainMedia" onclick="openLightbox()"></div>
-          <div class="thumbnails" style="${images.length > 1 ? '' : 'display:none;'}">
-            ${images.map((url, i) => `<button type="button" class="thumbnail" aria-label="صورة ${i + 1}" onclick="selectImage(${i})">${mediaHtml(url, '', { width: 160 })}${isVideoUrl(url) ? '<i class="fa-solid fa-play thumb-play"></i>' : ''}</button>`).join('')}
-          </div>
-        </div>
-        <div class="product-details">
+      // الصور تبقى في مكانها عند تغيير اللون أو العمر، ويُعاد رسم المعلومات فقط
+      const grid = byId('productDetailGrid');
+      if (grid.dataset.product !== String(p.id) || !byId('mainMedia')) {
+        grid.dataset.product = p.id;
+        grid.innerHTML = `<div class="product-gallery"><div class="main-image-wrapper" id="mainMedia" onclick="openLightbox()"></div><div class="thumbnails" id="thumbnails"></div></div>
+          <div class="product-details"></div>`;
+      }
+      byId('thumbnails').style.display = images.length > 1 ? '' : 'none';
+      swapMedia(byId('thumbnails'), images.map((url, i) => `<button type="button" class="thumbnail" aria-label="صورة ${i + 1}" onclick="selectImage(${i})">${mediaHtml(url, '', { width: 160 })}${isVideoUrl(url) ? '<i class="fa-solid fa-play thumb-play"></i>' : ''}</button>`).join(''), markThumbnail);
+      grid.querySelector('.product-details').innerHTML = `
           <span class="detail-category">${esc(p.categoryLabel)}</span>
           <h1 class="detail-title">${esc(p.name)}</h1>
 
@@ -533,9 +535,9 @@
             <div class="feature-item"><i class="fa-solid fa-truck-fast"></i><div><strong>توصيل سريع</strong><span>إلى المنزل أو الوكالة</span></div></div>
             <div class="feature-item"><i class="fa-solid fa-money-bill-wave"></i><div><strong>الدفع عند الاستلام</strong><span>بدون مخاطر</span></div></div>
             <div class="feature-item"><i class="fa-solid fa-shield-halved"></i><div><strong>جودة مضمونة</strong><span>خامات آمنة للأطفال</span></div></div>
-          </div>
-        </div>`;
+          </div>`;
       renderMainMedia();
+      pageLoaded.then(warmGallery);
       changeQty(0);
       renderWhatsapp(`السلام عليكم، أريد الاستفسار عن: ${p.name} (${[option.label, selectedAge].filter(Boolean).join('، ')})\n${location.origin}/product/${p.id}`);
       buyBarWatcher.disconnect();
@@ -552,12 +554,22 @@
     }
     function renderMainMedia() {
       const url = currentOption().images[selectedImage] || '', video = isVideoUrl(url);
-      byId('mainMedia').innerHTML = badgeHtml(currentProduct, 'product-badge-main')
-        + mediaHtml(url, currentProduct.name, { width: 1000, controls: true, attrs: 'class="main-image"' + (video ? ' onclick="event.stopPropagation()"' : '') })
-        + (url && !video ? '<div class="zoom-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> اضغط للتكبير</div>' : '');
-      document.querySelectorAll('.thumbnail').forEach((t, i) => t.classList.toggle('active', i === selectedImage));
+      swapMedia(byId('mainMedia'), badgeHtml(currentProduct, 'product-badge-main')
+        + mediaHtml(url, currentProduct.name, { width: 1000, controls: true, attrs: 'class="main-image" fetchpriority="high"' + (video ? ' onclick="event.stopPropagation()"' : '') })
+        + (url && !video ? '<div class="zoom-hint"><i class="fa-solid fa-magnifying-glass-plus"></i> اضغط للتكبير</div>' : ''));
+      markThumbnail();
     }
-    function selectImage(index) { selectedImage = index; renderMainMedia(); }
+    function markThumbnail() { document.querySelectorAll('.thumbnail').forEach((t, i) => t.classList.toggle('active', i === selectedImage)); }
+    // الأولوية لصورة كل لون، ثم بقية صور اللون المختار
+    function warmGallery() {
+      const covers = currentProduct.colors.slice(0, 8).map(coverOf);
+      warmImages([...covers, ...currentOption().images.slice(0, 5)], 1000);
+      warmImages(currentProduct.colors.slice(0, 8).flatMap(c => c.images.length > 1 ? c.images.slice(0, 5) : []), 160);
+    }
+    function selectImage(index) {
+      if (index >= currentOption().images.length) return; // صورة مصغرة من اللون السابق لم تُستبدل بعد
+      selectedImage = index; renderMainMedia();
+    }
     function selectColor(index) {
       if (index === selectedColor) return;
       selectedColor = index; selectedImage = 0;
@@ -602,7 +614,7 @@
     }
     function updateLightbox() {
       const images = currentOption().images;
-      byId('lightboxMedia').innerHTML = mediaHtml(images[selectedImage], currentProduct.name, { width: 1800, controls: true });
+      swapMedia(byId('lightboxMedia'), mediaHtml(images[selectedImage], currentProduct.name, { width: 1800, controls: true }));
       byId('lightboxCounter').innerHTML = `${currentOption().label ? `<span class="color-dot" style="background:${swatchBackground(currentOption())};"></span>${esc(currentOption().label)} · ` : ''}${selectedImage + 1} / ${images.length}`;
       document.querySelectorAll('.lightbox-nav').forEach(b => { b.style.display = images.length > 1 ? 'flex' : 'none'; });
     }
@@ -611,7 +623,7 @@
       selectImage((selectedImage + dir + total) % total);
       updateLightbox();
     }
-    function closeLightbox() { byId('lightbox').classList.remove('show'); byId('lightboxMedia').innerHTML = ''; lockScroll(); }
+    function closeLightbox() { byId('lightbox').classList.remove('show'); clearMedia(byId('lightboxMedia')); lockScroll(); }
     document.addEventListener('keydown', (e) => {
       if (!byId('lightbox').classList.contains('show')) return;
       if (e.key === 'ArrowLeft') lightboxNav(1);
@@ -638,6 +650,7 @@
       const list = others.filter(p => matchesFilter(p, relatedFilter));
       byId('relatedGrid').innerHTML = list.length ? list.map(renderProductCard).join('')
         : '<div class="page-note"><p>لا توجد منتجات أخرى في هذا التصنيف حالياً.</p></div>';
+      watchCards(byId('relatedGrid'));
     }
     document.querySelectorAll('.filter-chip').forEach(chip => chip.addEventListener('click', () => {
       relatedFilter = chip.dataset.filter;
