@@ -538,6 +538,11 @@
         <div class="login-error" id="setupError"></div>
         <button type="submit" class="login-btn" id="setupBtn"><i class="fa-solid fa-user-plus"></i> إنشاء حساب الأدمن</button>
       </form>
+      <form id="codeForm" style="display:none;">
+        <div class="login-field"><label for="codeInput">الكود</label><input type="password" id="codeInput" autocomplete="off" required></div>
+        <div class="login-error" id="codeError"></div>
+        <button type="submit" class="login-btn" id="codeBtn"><i class="fa-solid fa-unlock"></i> متابعة</button>
+      </form>
       <form id="loginForm" style="display:none;">
         <div class="login-field"><label>اسم المستخدم</label><input type="text" id="loginUsername" placeholder="admin" autocomplete="username"></div>
         <div class="login-field"><label>كلمة المرور</label><input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password"></div>
@@ -851,6 +856,12 @@
                 </button>
               </div>
               <button class="btn btn-primary" style="margin-top:16px;" onclick="saveGeneralSettings()"><i class="fa-solid fa-check"></i> حفظ المعلومات</button>
+            </div>
+            <div class="panel-header"><h3><i class="fa-solid fa-lock"></i> كود الدخول إلى لوحة التحكم</h3></div>
+            <div class="panel-body">
+              <p style="color:var(--text-gray); margin-bottom:16px; font-size:0.9rem;">يُطلب بعد 5 ضغطات على شعار المتجر، قبل اسم المستخدم وكلمة المرور. أرقام أو اسم أو كلمة، من 3 إلى 30 حرفاً. اتركه فارغاً لإلغاء الكود.</p>
+              <div class="fg" style="max-width:300px;"><label for="setAdminCode">الكود</label><input type="text" id="setAdminCode" maxlength="30" autocomplete="off"></div>
+              <button class="btn btn-primary" style="margin-top:16px;" onclick="saveAdminCode()"><i class="fa-solid fa-check"></i> حفظ الكود</button>
             </div>
           </div>
           <div class="panel tab-panel" id="tab-hero">
@@ -1298,7 +1309,7 @@
       topBarText: 'توصيل لجميع الولايات | الدفع عند الاستلام',
       searchPlaceholder: 'ابحث عن ملابس، أحذية، إكسسوارات...',
       footerCopyright: '', shippingInfo: '', faqInfo: '',
-      telegramBotToken: '',
+      telegramBotToken: '', adminCode: '0000',
       telegramChatId: '',
       telegramExtraChatIds: '[]',
       girlsCard: { image: 'https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?w=800&q=80', title: 'ملابس البنات', subtitle: 'نعومة، ألوان، وأناقة لا تُقاوم' },
@@ -1484,9 +1495,10 @@
       if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
       if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
       const res = await fetch(API_BASE + path, { ...options, headers });
-      if (res.status === 401 && !path.startsWith('/api/auth/')) {
+      if (res.status === 401 && authToken) {
         clearAuth();
         showLoginOverlay();
+        openLogin();
         throw new Error('انتهت الجلسة، يرجى تسجيل الدخول مجدداً');
       }
       return res;
@@ -1510,21 +1522,33 @@
       document.getElementById('loginOverlay').classList.add('hidden');
       document.getElementById('adminLayout').style.display = 'grid';
     }
-    function showLoginForm() {
-      document.getElementById('setupForm').style.display = 'none';
-      document.getElementById('loginForm').style.display = 'block';
-      document.getElementById('loginSubtitle').textContent = 'الدخول لفريق المتجر فقط';
+    function showLoginStep(form, subtitle) {
+      ['setupForm', 'codeForm', 'loginForm'].forEach(id => { document.getElementById(id).style.display = id === form ? 'block' : 'none'; });
+      document.getElementById('loginSubtitle').textContent = subtitle;
+      document.querySelector(`#${form} input`).focus();
     }
-    function showSetupForm() {
-      document.getElementById('setupForm').style.display = 'block';
-      document.getElementById('loginForm').style.display = 'none';
-      document.getElementById('loginSubtitle').textContent = 'الإعداد الأول — أنشئ حساب الأدمن';
+    const showLoginForm = () => showLoginStep('loginForm', 'الدخول لفريق المتجر فقط');
+
+    // أول مرة: إنشاء الحساب. بعدها: الكود (إن وُجد) ثم اسم المستخدم وكلمة المرور
+    async function openLogin() {
+      let status = {};
+      try { status = await apiJSON('/api/auth/setup-status'); }
+      catch (e) { showToast(e.message || 'تعذّر الاتصال بالسيرفر', 'error'); }
+      if (status.needed) showLoginStep('setupForm', 'الإعداد الأول — أنشئ حساب الأدمن');
+      else if (status.code) showLoginStep('codeForm', 'أدخل الكود للمتابعة');
+      else showLoginForm();
     }
 
-    async function checkSetupNeeded() {
-      try { return !!(await apiJSON('/api/auth/setup-status')).needed; }
-      catch (e) { showToast(e.message || 'تعذّر الاتصال بالسيرفر', 'error'); return false; }
-    }
+    document.getElementById('codeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('codeInput'), errEl = document.getElementById('codeError'), btn = document.getElementById('codeBtn');
+      errEl.textContent = ''; btn.disabled = true;
+      try {
+        await apiJSON('/api/auth/code', { method: 'POST', body: JSON.stringify({ code: input.value }) });
+        showLoginForm();
+      } catch (err) { errEl.textContent = err.message || 'الكود غير صحيح'; input.focus(); }
+      finally { input.value = ''; btn.disabled = false; }
+    });
 
     document.getElementById('setupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3291,7 +3315,7 @@
 
     function loadSettingsForm() {
       const s = data.settings;
-      ['setStoreName','setAddress','setSearchPlaceholder','setFacebook','setInstagram','setTiktok','setWhatsapp','setTopBarText','setFooterCopyright','setShippingInfo','setFaqInfo','setEcotrackToken','setEcotrackDeliveryType','setTelegramBotToken','setTelegramChatId','setLogo'].forEach(id => {
+      ['setStoreName','setAddress','setSearchPlaceholder','setFacebook','setInstagram','setTiktok','setWhatsapp','setTopBarText','setFooterCopyright','setShippingInfo','setFaqInfo','setEcotrackToken','setEcotrackDeliveryType','setTelegramBotToken','setTelegramChatId','setLogo','setAdminCode'].forEach(id => {
         const key = id.replace('set','');
         const k = key.charAt(0).toLowerCase() + key.slice(1);
         const el = document.getElementById(id);
@@ -3341,6 +3365,11 @@
     }
     function fieldValue(id) { return document.getElementById(id).value.trim(); }
 
+    async function saveAdminCode() {
+      const adminCode = fieldValue('setAdminCode');
+      if (!adminCode && !confirm('بدون كود تظهر صفحة تسجيل الدخول مباشرة. هل تريد إلغاءه؟')) return;
+      if (await persistSettings({ adminCode })) showToast(adminCode ? 'تم حفظ الكود ✓ احفظه في مكان آمن' : 'أُلغي الكود ✓');
+    }
     async function saveGeneralSettings() {
       const phones = phoneRows.map(p => String(p || '').trim()).filter(Boolean);
       if (!phones.length) { showToast('أضف رقم هاتف واحد على الأقل', 'error'); return; }
@@ -4521,8 +4550,7 @@
 
     (async function startup() {
       if (isAuthed()) { hideLoginOverlay(); await initAdmin(); }
-      else if (await checkSetupNeeded()) showSetupForm();
-      else showLoginForm();
+      else await openLogin();
     })();
   </script>
 </body>

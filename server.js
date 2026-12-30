@@ -1131,7 +1131,7 @@ async function saveToTrash(itemType, itemId, itemName, itemData, user) {
 const BACKUP_TABLES = ['products', 'product_colors', 'product_color_images', 'product_ages', 'product_details',
   'customers', 'orders', 'order_items', 'order_status_history', 'settings', 'theme_colors', 'delivery_prices'];
 const BACKUP_USERS = 'SELECT id, username, email, full_name, role, is_active, created_at FROM users';
-const SECRET_SETTINGS = ['telegramBotToken', 'ecotrackToken'];
+const SECRET_SETTINGS = ['telegramBotToken', 'ecotrackToken', 'adminCode'];
 const AUTO_BACKUP = 1, SAFETY_BACKUP = 2; // قيمة is_auto: نسخة يومية، أو نسخة أُخذت قبل استعادة
 
 async function readBackupData() {
@@ -1370,7 +1370,25 @@ function noteLoginFailure(key) {
 app.get('/api/auth/setup-status', async (req, res) => {
   try {
     const count = await db.execute('SELECT COUNT(*) as c FROM users');
-    res.json({ needed: Number(count.rows[0].c) === 0 });
+    res.json({ needed: Number(count.rows[0].c) === 0, code: !!(await readAdminCode()) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// كود يُطلب قبل صفحة تسجيل الدخول، يغيّره الأدمن من الإعدادات. الحماية الأساسية تبقى اسم المستخدم وكلمة المرور
+async function readAdminCode() {
+  const row = (await db.execute("SELECT value FROM settings WHERE key = 'adminCode'")).rows[0];
+  return row ? cleanCode(row.value) : '0000'; // لم يُغيَّر بعد. الفارغ = بدون كود
+}
+// ٠٠٠٠ من لوحة مفاتيح عربية هي نفسها 0000
+const cleanCode = (v) => String(v ?? '').normalize('NFC').replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).trim();
+app.post('/api/auth/code', async (req, res) => {
+  try {
+    const attemptKey = `${req.ip}|#code`;
+    if (loginBlocked(attemptKey)) return res.status(429).json({ error: 'محاولات كثيرة خاطئة — انتظر 15 دقيقة ثم حاول من جديد' });
+    const code = await readAdminCode();
+    if (code && cleanCode(req.body?.code) !== code) { noteLoginFailure(attemptKey); return res.status(401).json({ error: 'الكود غير صحيح' }); }
+    loginFailures.delete(attemptKey);
+    res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -2725,6 +2743,11 @@ app.get('/api/store', async (req, res) => {
 
 async function handleSettingsUpdate(req, res) {
   try {
+    if (req.body && 'adminCode' in req.body) {
+      req.body.adminCode = cleanCode(req.body.adminCode);
+      const size = [...req.body.adminCode].length;
+      if (size && (size < 3 || size > 30)) return res.status(400).json({ error: 'الكود من 3 إلى 30 حرفاً أو رقماً' });
+    }
     const currentRes = await db.execute('SELECT key, value FROM settings');
     const currentSettings = {};
     for (const row of currentRes.rows) currentSettings[row.key] = row.value;
